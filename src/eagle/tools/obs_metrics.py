@@ -10,14 +10,6 @@ import numpy as np
 import xarray as xr
 import pandas as pd
 
-import xesmf
-import nnja_ai
-
-from ufs2arco.transforms.horizontal_regrid import (
-    maybe_make_dataset_c_contiguous,
-    horizontal_regrid,
-)
-
 from eagle.tools.data import open_anemoi_inference_dataset, open_forecast_zarr_dataset
 from eagle.tools.metrics import postprocess
 from eagle.tools.nested import prepare_regrid_target_mask
@@ -26,6 +18,37 @@ logger = logging.getLogger("eagle.tools")
 
 BASE_METRICS = ["rmse", "mae", "bias", "count"]
 ENSEMBLE_METRICS = ["rmse_ensmean", "mae_ensmean", "bias_ensmean", "count_ensmean", "spread", "fcrps"]
+
+
+def _require_nnja_ai():
+    try:
+        return importlib.import_module("nnja_ai")
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "Observation metrics requires nnja-ai; install eagle-tools[evaluation]."
+        ) from exc
+
+
+def _require_regridding_dependencies():
+    try:
+        xesmf = importlib.import_module("xesmf")
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "Observation regridding requires xesmf installed from conda-forge."
+        ) from exc
+    try:
+        horizontal_regrid_module = importlib.import_module(
+            "ufs2arco.transforms.horizontal_regrid"
+        )
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "Observation regridding requires ufs2arco; install eagle-tools[evaluation]."
+        ) from exc
+    return (
+        xesmf,
+        horizontal_regrid_module.maybe_make_dataset_c_contiguous,
+        horizontal_regrid_module.horizontal_regrid,
+    )
 
 
 def _load_obs_config():
@@ -209,6 +232,7 @@ def _load_one_dataset(dc, dataset_name, rename_map, time_range):
     """Load and rename observations from a single dataset."""
     columns = list(dict.fromkeys(["LAT", "LON", "OBS_TIMESTAMP"] + list(rename_map.keys())))
 
+    nnja_ai = _require_nnja_ai()
     ds = dc[dataset_name]
     try:
         subds = ds.sel(
@@ -242,7 +266,7 @@ def load_all_observations(time_range, variable_map, dataset_registry):
         pd.DataFrame with LAT, LON, OBS_TIMESTAMP, and standardized
         obs/QC columns (obs_{var}, obs_qc_{var}).
     """
-    dc = nnja_ai.DataCatalog()
+    dc = _require_nnja_ai().DataCatalog()
 
     tasks = {}
     for dataset_name, registry in dataset_registry.items():
@@ -437,6 +461,7 @@ def _interp_to_obs_locations(fds_time_slice, matched_obs_df):
     Returns:
         xr.Dataset interpolated to observation locations (dim ``locations``).
     """
+    xesmf, maybe_make_dataset_c_contiguous, _ = _require_regridding_dependencies()
     src = fds_time_slice.rename({"latitude": "lat", "longitude": "lon"})
     src = maybe_make_dataset_c_contiguous(src)
 
@@ -603,6 +628,7 @@ def _filter_obs_by_subregion(obs_df, bounds, drop_out_of_bounds=True):
 
 def create_subregion_masks(subregions):
     """Create dataset with subregion masks for visualization."""
+    xesmf, _, _ = _require_regridding_dependencies()
     xds = xesmf.util.grid_global(1, 1, cf=True, lon1=360)
     for sr_name, sr_bounds in subregions.items():
         xds[sr_name] = _filter_obs_by_subregion(
@@ -776,6 +802,7 @@ def _load_forecast(config, t0, member, levels, derived_var_names=None):
     # The nested-global path regrids inside open_anemoi_inference_dataset; all
     # other model types are regridded here to a common target grid on the fly.
     if forecast_regrid_kwargs is not None and model_type != "nested-global":
+        _, _, horizontal_regrid = _require_regridding_dependencies()
         fds = horizontal_regrid(fds, **forecast_regrid_kwargs)
 
     return fds

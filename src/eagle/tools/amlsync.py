@@ -120,7 +120,7 @@ def main(offline_path, local_id, remote_name):
 
     if not runs_to_sync:
         logger.info(f"No runs found in local experiment '{local_id}'. Exiting.")
-        exit()
+        return
 
     logger.info(f"Found {len(runs_to_sync)} runs to sync.")
 
@@ -172,4 +172,3 @@ def main(offline_path, local_id, remote_name):
                 logger.info("  No other artifacts found to log.")
 
     logger.info("Synchronization complete!")
-

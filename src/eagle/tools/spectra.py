@@ -1,11 +1,10 @@
 import logging
+import importlib
 
 import pandas as pd
 import numpy as np
 import xarray as xr
 from scipy.interpolate import griddata
-
-from anemoi.training.diagnostics.plots import compute_spectra as compute_array_spectra, equirectangular_projection
 
 from eagle.tools.data import open_anemoi_dataset_with_xarray, open_anemoi_inference_dataset
 from eagle.tools.data import open_forecast_zarr_dataset
@@ -13,6 +12,24 @@ from eagle.tools.metrics import postprocess
 from eagle.tools.nested import prepare_regrid_target_mask
 
 logger = logging.getLogger("eagle.tools")
+
+
+def _load_diagnostics_plots():
+    try:
+        return importlib.import_module("anemoi.training.diagnostics.plots")
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "Spectra requires anemoi-training diagnostics; install eagle-tools[evaluation]."
+        ) from exc
+
+
+def compute_array_spectra(*args, **kwargs):
+    return _load_diagnostics_plots().compute_spectra(*args, **kwargs)
+
+
+def equirectangular_projection(*args, **kwargs):
+    return _load_diagnostics_plots().equirectangular_projection(*args, **kwargs)
+
 
 def get_regular_grid(xds, min_delta):
     latlons = np.stack([xds["latitude"].values, xds["longitude"].values], axis=1)

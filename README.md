@@ -25,10 +25,12 @@ Opt into additional features with bracketed extras:
 | Extra | Enables | Install |
 | --- | --- | --- |
 | `eagle-pipeline` | `inference`, `prewxvx`, `postwxvx` | `pip install 'eagle-tools[eagle-pipeline]'` |
-| `plotting` | `figures`, `movies` | `pip install 'eagle-tools[plotting]'` |
+| `plotting` | `figures` | `pip install 'eagle-tools[plotting]'` |
+| `movies` | `movies` and xmovie | `pip install 'eagle-tools[movies]'` |
 | `evaluation` | `metrics`, `spatial`, `spectra` | `pip install 'eagle-tools[evaluation]'` |
 | `aml` | `amlsync` (sync MLflow logs to Azure ML) | `pip install 'eagle-tools[aml]'` |
 | `all` | everything pip-installable | `pip install 'eagle-tools[all]'` |
+| `dev` | pip-installable test/development dependencies (excluding xmovie) | `pip install -e '.[dev]'` |
 
 You can combine groups, e.g. `pip install 'eagle-tools[plotting,evaluation]'`.
 
@@ -112,6 +114,11 @@ pip install -e ".[dev]"
 coverage run -m pytest -m unit
 coverage report
 ```
+
+The `xesmf` dependency is conda-only and should come from
+`.github/environment.yaml` (or an equivalent conda environment); the `dev` extra
+installs pip-installable test dependencies except xmovie. Movie-only tests skip
+when xmovie is unavailable.
 
 CI runs the same commands in the environment defined in
 `.github/environment.yaml`.

@@ -615,7 +615,7 @@ def movies(config_file):
     """
     Visualize the fields as figures
     """
-    main = _lazy_main("eagle.tools.visualize", "plotting")
+    main = _lazy_main("eagle.tools.visualize", "movies")
     main(config_file, mode="movie")
 
 movies.help = figures.help

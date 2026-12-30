@@ -1,4 +1,5 @@
 import logging
+import importlib
 from datetime import datetime
 from typing import List, Optional, Tuple, Union
 
@@ -6,12 +7,21 @@ import xarray as xr
 import numpy as np
 import pandas as pd
 
-import xesmf as xe
 from ufs2arco.utils import convert_anemoi_inference_dataset
 
 from eagle.tools.utils import open_yaml_config
 
 logger = logging.getLogger("eagle.tools")
+
+
+def _require_xesmf():
+    try:
+        return importlib.import_module("xesmf")
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "postprocess regridding requires xesmf installed from conda-forge."
+        ) from exc
+
 
 def open_raw_inference(path_to_raw_inference: str) -> xr.Dataset:
     """
@@ -170,7 +180,7 @@ def regrid_ds(ds_to_regrid: xr.Dataset, ds_out: xr.Dataset) -> xr.Dataset:
     Returns:
         xr.Dataset: Regridded dataset.
     """
-    regridder = xe.Regridder(
+    regridder = _require_xesmf().Regridder(
         ds_to_regrid,
         ds_out,
         method="bilinear",

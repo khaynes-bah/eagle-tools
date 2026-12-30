@@ -5,9 +5,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-pytest.importorskip("xmovie")  # visualize imports it at module level
-
-from eagle.tools import visualize  # noqa: E402
+from eagle.tools import visualize
 
 
 def test_expand_env_recurses_through_dicts_and_lists(monkeypatch):
@@ -249,7 +247,7 @@ def test_plot_single_timestamp_renders_fields_features_contours_and_colorbar(mon
     for ax in axes:
         ax.pcolormesh.assert_called_once()
         ax.spines["geo"].set_visible.assert_called_once_with(False)
-    assert [ax.set.call_args.kwargs["title"] for ax in axes] == ["Target", "Prediction"]
+    assert [ax.set.call_args_list[0].kwargs["title"] for ax in axes] == ["Target", "Prediction"]
     assert contours.call_count == 2
     assert add_features.call_count == 2
     fig.colorbar.assert_called_once()
@@ -265,8 +263,10 @@ def test_create_media_writes_figure_file(monkeypatch):
     fig = mock.Mock()
     figure = mock.Mock(return_value=fig)
     plot = mock.Mock()
+    load_xmovie = mock.Mock(side_effect=AssertionError("figure mode must not load xmovie"))
     monkeypatch.setattr(visualize.plt, "figure", figure)
     monkeypatch.setattr(visualize, "plot_single_timestamp", plot)
+    monkeypatch.setattr(visualize, "_load_xmovie", load_xmovie)
 
     visualize.create_media(
         xr.Dataset(),
@@ -281,6 +281,46 @@ def test_create_media_writes_figure_file(monkeypatch):
     figure.assert_called_once_with(figsize=(8, 4))
     plot.assert_called_once_with(xds=mock.ANY, fig=fig, time=0, cmap="viridis")
     fig.savefig.assert_called_once_with("plots/map.jpeg", dpi=120, bbox_inches="tight")
+    load_xmovie.assert_not_called()
+
+
+def test_create_media_writes_movie_file(monkeypatch):
+    xmovie = pytest.importorskip("xmovie")
+    movie = mock.Mock()
+    monkeypatch.setattr(xmovie, "Movie", movie)
+    dataset = xr.Dataset()
+
+    visualize.create_media(
+        dataset,
+        mode="movie",
+        fname="movies/map",
+        dpi=120,
+        width=8,
+        height=4,
+        options={"cmap": "viridis"},
+    )
+
+    movie.assert_called_once_with(
+        dataset,
+        visualize.plot_single_timestamp,
+        framedim="time",
+        input_check=False,
+        pixelwidth=960,
+        pixelheight=480,
+        dpi=120,
+        cmap="viridis",
+    )
+    movie.return_value.save.assert_called_once_with(
+        "movies/map.gif",
+        progress=True,
+        overwrite_existing=True,
+        remove_frames=True,
+        framerate=10,
+        gif_framerate=10,
+        remove_movie=False,
+        gif_palette=True,
+        gif_scale=["trunc(iw/2)", "trunc(ih/2)"],
+    )
 
 
 def make_visualize_dataset(values):

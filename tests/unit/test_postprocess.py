@@ -138,7 +138,7 @@ def test_regrid_ds_configures_bilinear_regridder(monkeypatch):
     expected = xr.Dataset()
     regridder = mock.Mock(return_value=expected)
     factory = mock.Mock(return_value=regridder)
-    monkeypatch.setattr(postprocess.xe, "Regridder", factory)
+    monkeypatch.setattr(postprocess, "_require_xesmf", lambda: mock.Mock(Regridder=factory))
 
     result = postprocess.regrid_ds(source, target)
 

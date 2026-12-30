@@ -1,6 +1,7 @@
 import os
 import yaml
 import logging
+import importlib
 import importlib.resources
 
 import numpy as np
@@ -13,12 +14,19 @@ import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 import cmocean
 
-import xmovie
-
 from eagle.tools.data import open_anemoi_dataset, open_anemoi_inference_dataset, open_forecast_zarr_dataset
 from eagle.tools.nested import get_nested_plot_box, regrid_nested_to_latlon
 
 logger = logging.getLogger("eagle.tools")
+
+
+def _load_xmovie():
+    try:
+        return importlib.import_module("xmovie")
+    except ImportError as exc:
+        raise ModuleNotFoundError(
+            "Movie creation requires xmovie; install it with eagle-tools[movies]."
+        ) from exc
 
 
 def _expand_env(obj):
@@ -283,7 +291,7 @@ def create_media(
 
     else:
         path = fname + ".gif"
-        mov = xmovie.Movie(
+        mov = _load_xmovie().Movie(
             xds,
             plot_single_timestamp,
             framedim="time",
@@ -393,6 +401,8 @@ def main(config, mode):
         )
 
     pds = open_prediction(subsample_kwargs)
+    if pds.sizes.get("member") == 1:
+        pds = pds.squeeze("member")
     if mode == "figure":
         pds = pds.sel(time=[tf])
     else:
