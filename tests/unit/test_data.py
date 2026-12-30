@@ -92,13 +92,19 @@ def test_drop_forcing_vars():
 
 
 def test_subsample_levels_member_and_vars():
-    xds = make_cell_ds(member=3, varnames=("t", "q")).expand_dims(level=[250, 500, 850], axis=2)
+    xds = make_cell_ds(n_members=3, varnames=("t", "q")).expand_dims(level=[250, 500, 850], axis=2)
 
     result = data.subsample(xds, levels=[500], vars_of_interest=["t"], member=1)
 
     assert list(result) == ["t"]
     assert result["t"].dims == ("time", "level", "cell")
     xr.testing.assert_equal(result["t"], xds["t"].sel(level=[500], member=1))
+
+
+@pytest.mark.parametrize("n_members", [0, -1])
+def test_make_cell_ds_rejects_nonpositive_member_count(n_members):
+    with pytest.raises(ValueError, match="n_members must be at least 1"):
+        make_cell_ds(n_members=n_members)
 
 
 def test_subsample_without_vars_drops_forcing():
@@ -226,18 +232,19 @@ class FakeAnemoiDataset:
 
 
 @pytest.mark.parametrize("member", [None, 0])
-def test_open_anemoi_dataset(member):
-    with mock.patch("anemoi.datasets.open_dataset", return_value=FakeAnemoiDataset()) as open_dataset:
-        result = data.open_anemoi_dataset(
-            "some.zarr",
-            model_type="global",
-            t0=str(DATES[1]),
-            tf=str(DATES[3]),
-            vars_of_interest=["t2m"],
-            member=member,
-            rename_to_longnames=True,
-            reshape_cell_to_2d=True,
-        )
+def test_open_anemoi_dataset(member, monkeypatch):
+    open_dataset = mock.Mock(return_value=FakeAnemoiDataset())
+    monkeypatch.setattr("anemoi.datasets.open_dataset", open_dataset)
+    result = data.open_anemoi_dataset(
+        "some.zarr",
+        model_type="global",
+        t0=str(DATES[1]),
+        tf=str(DATES[3]),
+        vars_of_interest=["t2m"],
+        member=member,
+        rename_to_longnames=True,
+        reshape_cell_to_2d=True,
+    )
 
     open_dataset.assert_called_once_with("some.zarr")
     expected = truth(len(DATES))[1:4, 1].reshape(3, 4, 4)
@@ -253,22 +260,23 @@ def test_open_anemoi_dataset(member):
 
 
 @pytest.mark.parametrize("path", ["test.zarr", "test.zarr/"])
-def test_open_anemoi_inference_dataset_opens_zarr(path):
+def test_open_anemoi_inference_dataset_opens_zarr(path, monkeypatch):
     raw = xr.Dataset()
-    with (
-        mock.patch("xarray.open_zarr", return_value=raw) as open_zarr,
-        mock.patch.object(data, "convert_anemoi_inference_dataset", return_value=make_cell_ds()) as convert,
-    ):
-        data.open_anemoi_inference_dataset(path, model_type="global")
+    open_zarr = mock.Mock(return_value=raw)
+    convert = mock.Mock(return_value=make_cell_ds())
+    monkeypatch.setattr("xarray.open_zarr", open_zarr)
+    monkeypatch.setattr(data, "convert_anemoi_inference_dataset", convert)
+    data.open_anemoi_inference_dataset(path, model_type="global")
 
     open_zarr.assert_called_once_with(path, chunks="auto")
     convert.assert_called_once_with(raw)
 
 
 @pytest.mark.parametrize("path", ["test.grib", "test.grib2"])
-def test_open_anemoi_inference_dataset_delegates_grib(path):
-    with mock.patch.object(data, "open_anemoi_grib_dataset") as open_grib:
-        result = data.open_anemoi_inference_dataset(path, model_type="lam")
+def test_open_anemoi_inference_dataset_delegates_grib(path, monkeypatch):
+    open_grib = mock.Mock()
+    monkeypatch.setattr(data, "open_anemoi_grib_dataset", open_grib)
+    result = data.open_anemoi_inference_dataset(path, model_type="lam")
 
     assert result is open_grib.return_value
     assert open_grib.call_args.args[0] == path
@@ -314,19 +322,19 @@ def test_open_anemoi_inference_dataset_nested_lam(write_inference):
 
 
 @pytest.mark.parametrize("reshape_cell_to_2d", [True, False])
-def test_open_anemoi_inference_dataset_nested_global_regrids(write_inference, reshape_cell_to_2d):
+def test_open_anemoi_inference_dataset_nested_global_regrids(write_inference, reshape_cell_to_2d, monkeypatch):
     path = write_inference(DATES[0])
     regrid_kwargs = {"target_grid_path": "grid.nc"}
-
-    with mock.patch.object(data, "regrid_nested_to_latlon", side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds)) as regrid:
-        result = data.open_anemoi_inference_dataset(
-            path,
-            model_type="nested-global",
-            lam_index=8,
-            vars_of_interest=["t2m"],
-            reshape_cell_to_2d=reshape_cell_to_2d,
-            horizontal_regrid_kwargs=regrid_kwargs,
-        )
+    regrid = mock.Mock(side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds))
+    monkeypatch.setattr(data, "regrid_nested_to_latlon", regrid)
+    result = data.open_anemoi_inference_dataset(
+        path,
+        model_type="nested-global",
+        lam_index=8,
+        vars_of_interest=["t2m"],
+        reshape_cell_to_2d=reshape_cell_to_2d,
+        horizontal_regrid_kwargs=regrid_kwargs,
+    )
 
     regrid.assert_called_once()
     assert regrid.call_args.kwargs == {"lam_index": 8, "lcc_info": None, "horizontal_regrid_kwargs": regrid_kwargs}

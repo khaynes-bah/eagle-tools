@@ -52,7 +52,7 @@ def test_write_chunks_only_dimensions_present(monkeypatch, tmp_path):
         (True, True),
     ],
 )
-def test_main_writes_expected_splits_and_metadata(per_timestep, per_variable, caplog):
+def test_main_writes_expected_splits_and_metadata(per_timestep, per_variable, caplog, monkeypatch):
     times = pd.date_range("2024-01-01", periods=2, freq="h")
     ds = xr.Dataset(
         {
@@ -79,11 +79,11 @@ def test_main_writes_expected_splits_and_metadata(per_timestep, per_variable, ca
     }
     written = []
 
-    with (
-        mock.patch.object(prewxvx, "open_anemoi_inference_dataset", return_value=ds) as open_dataset,
-        mock.patch.object(prewxvx, "write", side_effect=lambda *args: written.append(args)) as write,
-    ):
-        prewxvx.main(config)
+    open_dataset = mock.Mock(return_value=ds)
+    write = mock.Mock(side_effect=lambda *args: written.append(args))
+    monkeypatch.setattr(prewxvx, "open_anemoi_inference_dataset", open_dataset)
+    monkeypatch.setattr(prewxvx, "write", write)
+    prewxvx.main(config)
 
     base_path = "output/lam.2024-01-01T00.12h"
     if per_timestep and per_variable:
@@ -117,7 +117,7 @@ def test_main_writes_expected_splits_and_metadata(per_timestep, per_variable, ca
     assert "Variable 'missing' not found" in caplog.text
 
 
-def test_main_uses_forecast_zarr_when_not_from_anemoi():
+def test_main_uses_forecast_zarr_when_not_from_anemoi(monkeypatch):
     times = pd.date_range("2024-01-01", periods=1, freq="h")
     ds = xr.Dataset({"temperature": (("time", "latitude", "longitude"), [[[1.0]]])}, coords={"time": times})
     config = {
@@ -133,12 +133,13 @@ def test_main_uses_forecast_zarr_when_not_from_anemoi():
         "trim_forecast_edge": [1, 2, 3, 4],
     }
 
-    with (
-        mock.patch.object(prewxvx, "open_forecast_zarr_dataset", return_value=ds) as open_dataset,
-        mock.patch.object(prewxvx, "open_anemoi_inference_dataset") as open_anemoi,
-        mock.patch.object(prewxvx, "write") as write,
-    ):
-        prewxvx.main(config)
+    open_dataset = mock.Mock(return_value=ds)
+    open_anemoi = mock.Mock()
+    write = mock.Mock()
+    monkeypatch.setattr(prewxvx, "open_forecast_zarr_dataset", open_dataset)
+    monkeypatch.setattr(prewxvx, "open_anemoi_inference_dataset", open_anemoi)
+    monkeypatch.setattr(prewxvx, "write", write)
+    prewxvx.main(config)
 
     open_dataset.assert_called_once()
     assert open_dataset.call_args.args == ("forecasts.zarr",)
@@ -147,7 +148,7 @@ def test_main_uses_forecast_zarr_when_not_from_anemoi():
     assert write.call_args.args[1] == "output/global.2024-01-01T00.6h.nc"
 
 
-def test_main_prepares_nested_global_mask():
+def test_main_prepares_nested_global_mask(monkeypatch):
     times = pd.date_range("2024-01-01", periods=1, freq="h")
     ds = xr.Dataset(
         {"temperature": (("time", "latitude", "longitude"), [[[1.0]]])},
@@ -168,12 +169,13 @@ def test_main_prepares_nested_global_mask():
         "anemoi_reference_dataset_kwargs": {"path": "reference"},
     }
 
-    with (
-        mock.patch.object(prewxvx, "prepare_regrid_target_mask", return_value=("target.zarr", mask)) as prepare,
-        mock.patch.object(prewxvx, "open_anemoi_inference_dataset", return_value=ds),
-        mock.patch.object(prewxvx, "write") as write,
-    ):
-        prewxvx.main(config)
+    prepare = mock.Mock(return_value=("target.zarr", mask))
+    open_dataset = mock.Mock(return_value=ds)
+    write = mock.Mock()
+    monkeypatch.setattr(prewxvx, "prepare_regrid_target_mask", prepare)
+    monkeypatch.setattr(prewxvx, "open_anemoi_inference_dataset", open_dataset)
+    monkeypatch.setattr(prewxvx, "write", write)
+    prewxvx.main(config)
 
     assert regrid_kwargs["target_grid_path"] == "target.zarr"
     prepare.assert_called_once_with(

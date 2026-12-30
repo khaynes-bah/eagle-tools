@@ -24,17 +24,14 @@ def make_cell_dataset():
     )
 
 
-def test_open_raw_inference_opens_and_converts_dataset():
+def test_open_raw_inference_opens_and_converts_dataset(monkeypatch):
     raw = xr.Dataset()
     converted = xr.Dataset()
-
-    with (
-        mock.patch.object(postprocess.xr, "open_dataset", return_value=raw) as open_dataset,
-        mock.patch.object(
-            postprocess, "convert_anemoi_inference_dataset", return_value=converted
-        ) as convert,
-    ):
-        result = postprocess.open_raw_inference("forecast.nc")
+    open_dataset = mock.Mock(return_value=raw)
+    convert = mock.Mock(return_value=converted)
+    monkeypatch.setattr(postprocess.xr, "open_dataset", open_dataset)
+    monkeypatch.setattr(postprocess, "convert_anemoi_inference_dataset", convert)
+    result = postprocess.open_raw_inference("forecast.nc")
 
     assert result is converted
     open_dataset.assert_called_once_with("forecast.nc", chunks="auto")

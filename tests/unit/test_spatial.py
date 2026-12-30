@@ -20,7 +20,7 @@ def target():
 @pytest.fixture
 def prediction():
     """Two members, with errors of -1 and +3 relative to the target."""
-    return make_cell_ds(member=2, value=0.0) + xr.DataArray([1.0, -3.0], dims="member")
+    return make_cell_ds(n_members=2, value=0.0) + xr.DataArray([1.0, -3.0], dims="member")
 
 
 @pytest.mark.parametrize("keep_t0", [False, True])
@@ -114,21 +114,20 @@ def test_main_from_forecast_zarr(config, write_forecast_zarr):
     assert np.isfinite(result["t2m"]).all()
 
 
-def test_main_regrids_forecast_and_target(config):
+def test_main_regrids_forecast_and_target(config, monkeypatch):
     config.update(target_regrid_kwargs={"method": "target"}, forecast_regrid_kwargs={"method": "forecast"})
-
-    with (
-        mock.patch.object(spatial, "horizontal_regrid", side_effect=lambda xds, **kw: xds) as regrid,
-        mock.patch("eagle.tools.metrics.horizontal_regrid", side_effect=lambda xds, **kw: xds),
-    ):
-        spatial.main(config)
+    regrid = mock.Mock(side_effect=lambda xds, **kw: xds)
+    metrics_regrid = mock.Mock(side_effect=lambda xds, **kw: xds)
+    monkeypatch.setattr(spatial, "horizontal_regrid", regrid)
+    monkeypatch.setattr("eagle.tools.metrics.horizontal_regrid", metrics_regrid)
+    spatial.main(config)
 
     methods = [c.kwargs["method"] for c in regrid.call_args_list]
     assert methods == ["forecast", "target"] * 2
     assert set(open_result(config, "rmse")["t2m"].dims) == {"fhr", "latitude", "longitude"}
 
 
-def test_main_nested_global(config):
+def test_main_nested_global(config, monkeypatch):
     config.update(
         model_type="nested-global",
         lam_index=8,
@@ -136,11 +135,11 @@ def test_main_nested_global(config):
         forecast_regrid_kwargs={},
     )
 
-    with (
-        mock.patch.object(spatial, "prepare_regrid_target_mask", return_value=("grid.nc", None)),
-        mock.patch.object(data, "regrid_nested_to_latlon", side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds)),
-    ):
-        spatial.main(config)
+    prepare = mock.Mock(return_value=("grid.nc", None))
+    regrid = mock.Mock(side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds))
+    monkeypatch.setattr(spatial, "prepare_regrid_target_mask", prepare)
+    monkeypatch.setattr(data, "regrid_nested_to_latlon", regrid)
+    spatial.main(config)
 
     result = xr.open_dataset(f"{config['output_path']}/spatial.rmse.nested-global.nc")
     assert set(result["t2m"].dims) == {"fhr", "latitude", "longitude"}

@@ -59,7 +59,7 @@ def test_mae(target, prediction):
 
 
 def test_rmse_keeps_level_and_averages_over_member():
-    target = make_cell_ds(member=2, value=0.0).expand_dims(level=[500, 850])
+    target = make_cell_ds(n_members=2, value=0.0).expand_dims(level=[500, 850])
     prediction = target + xr.DataArray([1.0, 3.0], dims="member")
 
     result = metrics.rmse(target, prediction)
@@ -71,7 +71,7 @@ def test_rmse_keeps_level_and_averages_over_member():
 @pytest.fixture
 def ensemble():
     """Three members at -1, 0, +1 around a target of 0."""
-    return make_cell_ds(member=3, value=0.0) + xr.DataArray([-1.0, 0.0, 1.0], dims="member")
+    return make_cell_ds(n_members=3, value=0.0) + xr.DataArray([-1.0, 0.0, 1.0], dims="member")
 
 
 def test_spread(ensemble):
@@ -82,7 +82,7 @@ def test_spread(ensemble):
 
 
 def test_fcrps(ensemble):
-    target = make_cell_ds(member=1, value=0.0)
+    target = make_cell_ds(n_members=1, value=0.0)
 
     result = metrics.fcrps(target, ensemble)
 
@@ -129,9 +129,10 @@ def test_gridcell_area_weights_by_model_type():
         metrics.get_gridcell_area_weights(xds, "unknown")
 
 
-def test_gridcell_area_weights_regrid():
-    with mock.patch.object(metrics, "horizontal_regrid", side_effect=identity_regrid) as regrid:
-        weights = metrics.get_gridcell_area_weights(make_cell_ds(), "global", regrid_kwargs={"method": "x"})
+def test_gridcell_area_weights_regrid(monkeypatch):
+    regrid = mock.Mock(side_effect=identity_regrid)
+    monkeypatch.setattr(metrics, "horizontal_regrid", regrid)
+    weights = metrics.get_gridcell_area_weights(make_cell_ds(), "global", regrid_kwargs={"method": "x"})
 
     assert regrid.call_args.kwargs == {"method": "x"}
     assert weights.name == "weights"
@@ -263,13 +264,14 @@ def test_main_from_forecast_zarr(config, write_forecast_zarr):
     assert np.isfinite(result["t2m"]).all()
 
 
-def test_main_regrids_forecast_and_target(config, write_inference):
+def test_main_regrids_forecast_and_target(config, write_inference, monkeypatch):
     for t0 in DATES[:2]:
         write_inference(t0, offset=1.0)
     config.update(target_regrid_kwargs={"method": "target"}, forecast_regrid_kwargs={"method": "forecast"})
 
-    with mock.patch.object(metrics, "horizontal_regrid", side_effect=identity_regrid) as regrid:
-        metrics.main(config)
+    regrid = mock.Mock(side_effect=identity_regrid)
+    monkeypatch.setattr(metrics, "horizontal_regrid", regrid)
+    metrics.main(config)
 
     methods = [c.kwargs["method"] for c in regrid.call_args_list]
     assert methods.count("forecast") == 2  # once per t0
@@ -277,7 +279,7 @@ def test_main_regrids_forecast_and_target(config, write_inference):
     np.testing.assert_allclose(open_result(config, "rmse.global")["t2m"], 1.0)
 
 
-def test_main_nested_global(config, write_inference):
+def test_main_nested_global(config, write_inference, monkeypatch):
     for t0 in DATES[:2]:
         write_inference(t0, offset=1.0)
     config.update(
@@ -287,11 +289,11 @@ def test_main_nested_global(config, write_inference):
         forecast_regrid_kwargs={},
     )
 
-    with (
-        mock.patch.object(metrics, "prepare_regrid_target_mask", return_value=("grid.nc", None)) as prepare,
-        mock.patch.object(data, "regrid_nested_to_latlon", side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds)) as regrid,
-    ):
-        metrics.main(config)
+    prepare = mock.Mock(return_value=("grid.nc", None))
+    regrid = mock.Mock(side_effect=lambda xds, **kw: reshape_cell_to_latlon(xds))
+    monkeypatch.setattr(metrics, "prepare_regrid_target_mask", prepare)
+    monkeypatch.setattr(data, "regrid_nested_to_latlon", regrid)
+    metrics.main(config)
 
     prepare.assert_called_once()
     assert regrid.call_args.kwargs["horizontal_regrid_kwargs"] == {"target_grid_path": "grid.nc"}

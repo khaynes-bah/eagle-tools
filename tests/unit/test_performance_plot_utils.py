@@ -74,14 +74,36 @@ def test_decode_value(value, expected):
     assert plot_utils.decode_value(value) == expected
 
 
-def test_name_normalization_and_slug():
+def test_normalized_name():
     assert plot_utils.normalized_name(b" North-Hemisphere ") == "north_hemisphere"
-    assert plot_utils.slug("  Model v2.1 / Global ") == "model_v2_1_global"
-    assert plot_utils.find_name(["lead_time", "fhr"], ["fhr", "lead_time"]) == "fhr"
-    assert plot_utils.find_name(["time"], ["fhr", "lead_time"]) is None
 
 
-def test_model_helpers_merge_defaults_and_allow_region_specific_labels():
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("  Model v2.1 / Global ", "model_v2_1_global"), ("North Hemisphere", "north_hemisphere")],
+)
+def test_slug(value, expected):
+    assert plot_utils.slug(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("names", "candidates", "expected"),
+    [
+        (["lead_time", "fhr"], ["fhr", "lead_time"], "fhr"),
+        (["time"], ["fhr", "lead_time"], None),
+    ],
+)
+def test_find_name(names, candidates, expected):
+    assert plot_utils.find_name(names, candidates) == expected
+
+
+def test_model_info_merges_defaults():
+    config = {"models": {"gfs": {}}}
+
+    assert plot_utils.model_info(config, "gfs")["directory"] == "gfs_2025"
+
+
+def test_model_label_uses_configured_and_region_specific_labels():
     config = {
         "models": {
             "gfs": {
@@ -91,15 +113,24 @@ def test_model_helpers_merge_defaults_and_allow_region_specific_labels():
         }
     }
 
-    assert plot_utils.model_info(config, "gfs")["directory"] == "gfs_2025"
     assert plot_utils.model_label(config, "gfs") == "Configured GFS"
     assert plot_utils.model_label(config, "gfs", "conus") == "GFS CONUS"
-    assert plot_utils.model_color(config, "gfs") == "black"
     assert plot_utils.model_label({}, "unknown") == "unknown"
-    assert plot_utils.model_color({}, "unknown") == "gray"
 
 
-def test_region_helpers_resolve_defaults_custom_regions_and_aliases():
+@pytest.mark.parametrize(
+    ("config", "model", "expected"),
+    [
+        ({"models": {"gfs": {"label": "Configured GFS"}}}, "gfs", "black"),
+        ({"models": {"gfs": {"color": "navy"}}}, "gfs", "navy"),
+        ({}, "unknown", "gray"),
+    ],
+)
+def test_model_color_uses_configured_or_default_color(config, model, expected):
+    assert plot_utils.model_color(config, model) == expected
+
+
+def test_region_info_resolves_defaults_and_custom_regions():
     config = {"regions": {"tropics": {"label": "Tropical Belt", "file_token": "tropical"}}}
     global_region = plot_utils.region_info(config, "global")
     custom_region = plot_utils.region_info(config, "tropics")
@@ -110,8 +141,17 @@ def test_region_helpers_resolve_defaults_custom_regions_and_aliases():
     assert custom_region["title"] == "Tropical Belt"
     assert custom_region["aliases"] == ["tropics", "tropical"]
     assert plot_utils.region_info(config, supplied_region) is supplied_region
+
+
+def test_region_label_uses_named_or_supplied_region_title():
+    config = {"regions": {"tropics": {"label": "Tropical Belt"}}}
+    supplied_region = {"key": "custom", "title": "Custom Region"}
+
     assert plot_utils.region_label(config, "tropics") == "Tropical Belt"
     assert plot_utils.region_label(config, supplied_region) == "Custom Region"
+
+
+def test_region_aliases_normalizes_key_and_aliases():
     assert plot_utils.region_aliases({"key": "Northern Hemisphere", "aliases": ["north-hemisphere"]}) == [
         "north_hemisphere",
         "northern_hemisphere",
@@ -258,22 +298,30 @@ def test_select_region_respects_allow_no_region():
     assert plot_utils.select_region(da, {}, plot_utils.region_info({}, "global"), allow_no_region=False) is None
 
 
-def test_temporal_helpers_and_filter_select_matching_dates(caplog):
-    times = np.array(["2024-01-31", "2024-02-01", "2025-02-01"], dtype="datetime64[D]")
-    da = xr.DataArray([1.0, 2.0, 3.0], dims="t0", coords={"t0": times})
-    config = {"years": [2024], "months": [2]}
-
-    filtered = plot_utils.apply_temporal_filter(da, config)
-
+def test_temporal_filter_kwargs():
     assert plot_utils.temporal_filter_kwargs({"temporal": {"months": 2}}) == {
         "start_date": None,
         "end_date": None,
         "years": None,
         "months": 2,
     }
-    assert plot_utils.describe_temporal_filter(config) == "years=[2024], months=[2]"
+
+
+def test_describe_temporal_filter():
+    assert plot_utils.describe_temporal_filter({"years": [2024], "months": [2]}) == "years=[2024], months=[2]"
+
+
+def test_apply_temporal_filter_selects_matching_dates():
+    times = np.array(["2024-01-31", "2024-02-01", "2025-02-01"], dtype="datetime64[D]")
+    da = xr.DataArray([1.0, 2.0, 3.0], dims="t0", coords={"t0": times})
+    config = {"years": [2024], "months": [2]}
+
+    filtered = plot_utils.apply_temporal_filter(da, config)
+
     np.testing.assert_array_equal(filtered["t0"].values, np.array(["2024-02-01"], dtype="datetime64[D]"))
 
+
+def test_apply_temporal_filter_warns_and_returns_input_without_t0(caplog):
     no_time = xr.DataArray([1.0], dims="x")
     assert plot_utils.apply_temporal_filter(no_time, {"years": [2024]}) is no_time
     assert "data has no t0 coordinate" in caplog.text
@@ -290,20 +338,24 @@ def test_temporal_filter_warns_for_non_1d_t0_coordinate(caplog):
     assert "non-1D t0 coordinate" in caplog.text
 
 
-def test_combine_and_align_metric_arrays():
+def test_combine_metric_arrays_sorts_by_initialization_time():
     first = xr.DataArray([1.0, 2.0], dims="t0", coords={"t0": np.array(["2024-01-02", "2024-01-03"], dtype="datetime64[D]")})
     second = xr.DataArray([0.0], dims="t0", coords={"t0": np.array(["2024-01-01"], dtype="datetime64[D]")})
 
     combined = plot_utils.combine_metric_arrays([first, second])
-    left = xr.DataArray([1.0, 2.0], dims="fhr", coords={"fhr": [6, 12]})
-    right = xr.DataArray([3.0, 4.0], dims="fhr", coords={"fhr": [12, 24]})
-    exact = plot_utils.align_metric_arrays([left, right])
-    outer = plot_utils.align_metric_arrays([left, right], require_exact_time_match=False)
 
     np.testing.assert_array_equal(
         combined["t0"].values,
         np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[D]"),
     )
+
+
+def test_align_metric_arrays_matches_exact_or_outer_forecast_hours():
+    left = xr.DataArray([1.0, 2.0], dims="fhr", coords={"fhr": [6, 12]})
+    right = xr.DataArray([3.0, 4.0], dims="fhr", coords={"fhr": [12, 24]})
+    exact = plot_utils.align_metric_arrays([left, right])
+    outer = plot_utils.align_metric_arrays([left, right], require_exact_time_match=False)
+
     assert exact[0]["fhr"].values.tolist() == [12]
     assert exact[1]["fhr"].values.tolist() == [12]
     assert outer[0]["fhr"].values.tolist() == [6, 12, 24]
@@ -318,6 +370,10 @@ def test_align_metric_arrays_rejects_empty_exact_overlap():
         plot_utils.align_metric_arrays([first, second])
 
 
+def test_align_metric_arrays_accepts_empty_list():
+    assert plot_utils.align_metric_arrays([]) == []
+
+
 def test_apply_common_finite_mask_masks_every_array_at_shared_invalid_points():
     first = xr.DataArray([1.0, np.nan, 3.0], dims="fhr")
     second = xr.DataArray([4.0, 5.0, np.nan], dims="fhr")
@@ -326,7 +382,9 @@ def test_apply_common_finite_mask_masks_every_array_at_shared_invalid_points():
 
     np.testing.assert_allclose(masked[0].values, [1.0, np.nan, np.nan], equal_nan=True)
     np.testing.assert_allclose(masked[1].values, [4.0, np.nan, np.nan], equal_nan=True)
-    assert plot_utils.align_metric_arrays([]) == []
+
+
+def test_apply_common_finite_mask_accepts_empty_list():
     assert plot_utils.apply_common_finite_mask([]) == []
 
 

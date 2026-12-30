@@ -26,10 +26,12 @@ def truth(n_time, n_var=len(VARIABLES)):
     return np.random.default_rng(0).normal(280.0, 5.0, size=(n_time, n_var, N_CELL))
 
 
-def make_cell_ds(n_time=3, member=None, varnames=("t2m",), value=None):
+def make_cell_ds(n_time=3, n_members=None, varnames=("t2m",), value=None):
     """In-memory ``[time, (member), cell]`` dataset on the shared grid."""
-    dims = ("time", "member", "cell") if member else ("time", "cell")
-    shape = (n_time, member, N_CELL) if member else (n_time, N_CELL)
+    if n_members is not None and n_members < 1:
+        raise ValueError("n_members must be at least 1")
+    dims = ("time", "member", "cell") if n_members is not None else ("time", "cell")
+    shape = (n_time, n_members, N_CELL) if n_members is not None else (n_time, N_CELL)
     rng = np.random.default_rng(0)
     data_vars = {
         name: (dims, np.full(shape, value) if value is not None else rng.normal(size=shape))
@@ -41,8 +43,8 @@ def make_cell_ds(n_time=3, member=None, varnames=("t2m",), value=None):
         "latitude": ("cell", CELL_LAT),
         "longitude": ("cell", CELL_LON),
     }
-    if member:
-        coords["member"] = np.arange(member)
+    if n_members is not None:
+        coords["member"] = np.arange(n_members)
     return xr.Dataset(data_vars, coords=coords)
 
 

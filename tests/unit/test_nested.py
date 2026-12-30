@@ -54,8 +54,9 @@ def test_prepare_regrid_target_mask_computes_and_stores_missing_mask(tmp_path, m
     global_mask = np.arange(16) % 3 == 0
     ads = mock.Mock(global_mask=global_mask)
 
-    with mock.patch.object(nested.anemoi.datasets, "open_dataset", return_value=ads) as open_dataset:
-        path, mask = nested.prepare_regrid_target_mask({"dataset": "x.zarr"}, {"target_grid_path": "$GRIDS/target.nc"})
+    open_dataset = mock.Mock(return_value=ads)
+    monkeypatch.setattr(nested.anemoi.datasets, "open_dataset", open_dataset)
+    path, mask = nested.prepare_regrid_target_mask({"dataset": "x.zarr"}, {"target_grid_path": "$GRIDS/target.nc"})
 
     open_dataset.assert_called_once_with(dataset="x.zarr")
     assert path == str(tmp_path / "target_with_mask.nc")

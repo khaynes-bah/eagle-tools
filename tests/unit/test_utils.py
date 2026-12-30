@@ -67,9 +67,10 @@ def test_setup_creates_output_path_and_serial_topology(tmp_path):
     assert config["use_mpi"] is False
 
 
-def test_init_topo_uses_mpi_when_requested():
-    with mock.patch.object(utils, "MPITopology") as mpi_topology:
-        topo, use_mpi = utils.init_topo({"use_mpi": True}, "metrics")
+def test_init_topo_uses_mpi_when_requested(monkeypatch):
+    mpi_topology = mock.Mock()
+    monkeypatch.setattr(utils, "MPITopology", mpi_topology)
+    topo, use_mpi = utils.init_topo({"use_mpi": True}, "metrics")
 
     assert use_mpi is True
     assert topo is mpi_topology.return_value
@@ -87,21 +88,17 @@ def test_init_topo_uses_mpi_when_requested():
         (True, True, False, True),
     ],
 )
-def test_are_we_using_mpi(use_mpi, srun, mpirun, expected):
-    with (
-        mock.patch.object(utils, "_srun_used", return_value=srun),
-        mock.patch.object(utils, "_mpirun_used", return_value=mpirun),
-    ):
-        assert utils.are_we_using_mpi({"use_mpi": use_mpi}) is expected
+def test_are_we_using_mpi(use_mpi, srun, mpirun, expected, monkeypatch):
+    monkeypatch.setattr(utils, "_srun_used", mock.Mock(return_value=srun))
+    monkeypatch.setattr(utils, "_mpirun_used", mock.Mock(return_value=mpirun))
+    assert utils.are_we_using_mpi({"use_mpi": use_mpi}) is expected
 
 
 @pytest.mark.parametrize(("srun", "mpirun", "launcher"), [(True, False, "srun"), (False, True, "mpirun")])
-def test_are_we_using_mpi_turns_on_mpi_for_a_launcher(srun, mpirun, launcher):
-    with (
-        mock.patch.object(utils, "_srun_used", return_value=srun),
-        mock.patch.object(utils, "_mpirun_used", return_value=mpirun),
-        pytest.warns(UserWarning, match=f"{launcher}_used = True"),
-    ):
+def test_are_we_using_mpi_turns_on_mpi_for_a_launcher(srun, mpirun, launcher, monkeypatch):
+    monkeypatch.setattr(utils, "_srun_used", mock.Mock(return_value=srun))
+    monkeypatch.setattr(utils, "_mpirun_used", mock.Mock(return_value=mpirun))
+    with pytest.warns(UserWarning, match=f"{launcher}_used = True"):
         assert utils.are_we_using_mpi({}) is True
 
 
@@ -115,16 +112,14 @@ def test_srun_used_is_false_outside_slurm():
 @pytest.mark.parametrize(("parent", "expected"), [("srun", True), ("slurmstepd", True), ("bash", False)])
 def test_srun_used_checks_parent_process(parent, expected, monkeypatch):
     monkeypatch.setenv("SLURM_NTASKS", "4")
-
-    with mock.patch("builtins.open", mock.mock_open(read_data=f"{parent}\n")):
-        assert utils._srun_used() is expected
+    monkeypatch.setattr("builtins.open", mock.mock_open(read_data=f"{parent}\n"))
+    assert utils._srun_used() is expected
 
 
 def test_srun_used_is_false_without_proc(monkeypatch):
     monkeypatch.setenv("SLURM_NTASKS", "4")
-
-    with mock.patch("builtins.open", side_effect=FileNotFoundError):
-        assert utils._srun_used() is False
+    monkeypatch.setattr("builtins.open", mock.Mock(side_effect=FileNotFoundError))
+    assert utils._srun_used() is False
 
 
 # --- _mpirun_used -------------------------------------------------------------
@@ -145,11 +140,11 @@ def macos_with_mpi_env(monkeypatch):
     monkeypatch.setattr(utils.os, "getppid", lambda: 100)
 
 
-def test_mpirun_used_walks_up_the_process_tree_on_macos(macos_with_mpi_env):
+def test_mpirun_used_walks_up_the_process_tree_on_macos(macos_with_mpi_env, monkeypatch):
     tree = [ps_result("/bin/bash", 50), ps_result("/usr/local/bin/mpiexec.hydra", 1)]
-
-    with mock.patch.object(utils.subprocess, "run", side_effect=tree) as run:
-        assert utils._mpirun_used() is True
+    run = mock.Mock(side_effect=tree)
+    monkeypatch.setattr(utils.subprocess, "run", run)
+    assert utils._mpirun_used() is True
 
     assert run.call_count == 2
 
@@ -162,9 +157,9 @@ def test_mpirun_used_walks_up_the_process_tree_on_macos(macos_with_mpi_env):
         [subprocess.CompletedProcess([], 0, stdout="garbled\n")],  # unparseable ps output
     ],
 )
-def test_mpirun_used_is_false_without_launcher_on_macos(tree, macos_with_mpi_env):
-    with mock.patch.object(utils.subprocess, "run", side_effect=tree):
-        assert utils._mpirun_used() is False
+def test_mpirun_used_is_false_without_launcher_on_macos(tree, macos_with_mpi_env, monkeypatch):
+    monkeypatch.setattr(utils.subprocess, "run", mock.Mock(side_effect=tree))
+    assert utils._mpirun_used() is False
 
 
 def test_mpirun_used_reads_proc_on_linux(monkeypatch):
@@ -181,11 +176,10 @@ def test_mpirun_used_reads_proc_on_linux(monkeypatch):
     def fake_open(path, *args, **kwargs):
         return mock.mock_open(read_data=proc[path])()
 
-    with mock.patch("builtins.open", fake_open):
-        assert utils._mpirun_used() is True
+    monkeypatch.setattr("builtins.open", fake_open)
+    assert utils._mpirun_used() is True
 
 
-def test_mpirun_used_is_false_on_error(macos_with_mpi_env):
-    with mock.patch.object(utils.subprocess, "run", side_effect=OSError):
-        assert utils._mpirun_used() is False
-
+def test_mpirun_used_is_false_on_error(macos_with_mpi_env, monkeypatch):
+    monkeypatch.setattr(utils.subprocess, "run", mock.Mock(side_effect=OSError))
+    assert utils._mpirun_used() is False

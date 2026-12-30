@@ -88,8 +88,9 @@ def test_seed_rank(monkeypatch, env, cfg, rank, seed):
     for key, value in env.items():
         monkeypatch.setenv(key, value)
 
-    with mock.patch.object(inference.torch, "manual_seed") as manual_seed:
-        inference._seed_rank(SimpleNamespace(rank=rank), cfg)
+    manual_seed = mock.Mock()
+    monkeypatch.setattr(inference.torch, "manual_seed", manual_seed)
+    inference._seed_rank(SimpleNamespace(rank=rank), cfg)
 
     manual_seed.assert_called_once_with(seed)
 
@@ -98,21 +99,23 @@ def test_seed_rank_warns_and_skips_without_seed(monkeypatch, caplog):
     for key in ("ANEMOI_BASE_SEED", "SLURM_JOB_ID"):
         monkeypatch.delenv(key, raising=False)
 
-    with mock.patch.object(inference.torch, "manual_seed") as manual_seed:
-        inference._seed_rank(SimpleNamespace(rank=0), {})
+    manual_seed = mock.Mock()
+    monkeypatch.setattr(inference.torch, "manual_seed", manual_seed)
+    inference._seed_rank(SimpleNamespace(rank=0), {})
 
     manual_seed.assert_not_called()
     assert "No base seed found" in caplog.text
 
 
 @pytest.fixture
-def runner():
-    with (
-        mock.patch.object(inference, "RunConfiguration") as run_config,
-        mock.patch.object(inference, "create_runner") as create_runner,
-    ):
-        create_runner.return_value = SimpleNamespace(model="model", execute=mock.Mock())
-        yield SimpleNamespace(load=run_config.load, create=create_runner, instance=create_runner.return_value)
+def runner(monkeypatch):
+    run_config = mock.Mock()
+    create_runner = mock.Mock()
+    instance = SimpleNamespace(model="model", execute=mock.Mock())
+    create_runner.return_value = instance
+    monkeypatch.setattr(inference, "RunConfiguration", run_config)
+    monkeypatch.setattr(inference, "create_runner", create_runner)
+    yield SimpleNamespace(load=run_config.load, create=create_runner, instance=instance)
 
 
 def test_load_model_once_uses_printer_output(config, runner):
@@ -153,17 +156,18 @@ def test_main_rejects_mpi_with_parallel_runner():
         (0, 2, [(d, m) for d in ("2023-01-01", "2023-01-03", "2023-01-05") for m in (0, 1)]),
     ],
 )
-def test_main_strides_dates_across_ranks(rank, n_members, calls):
+def test_main_strides_dates_across_ranks(rank, n_members, calls, monkeypatch):
     topo = SimpleNamespace(rank=rank, size=2, barrier=mock.Mock())
     config = {"topo": topo, "use_mpi": True, "start_date": "2023-01-01", "end_date": "2023-01-05", "freq": "1D",
               "n_members": n_members}
 
-    with (
-        mock.patch.object(inference, "_load_model_once", return_value="model"),
-        mock.patch.object(inference, "_seed_rank") as seed_rank,
-        mock.patch.object(inference, "run_forecast") as run_forecast,
-    ):
-        inference.main(config)
+    load_model = mock.Mock(return_value="model")
+    seed_rank = mock.Mock()
+    run_forecast = mock.Mock()
+    monkeypatch.setattr(inference, "_load_model_once", load_model)
+    monkeypatch.setattr(inference, "_seed_rank", seed_rank)
+    monkeypatch.setattr(inference, "run_forecast", run_forecast)
+    inference.main(config)
 
     seed_rank.assert_called_once_with(topo, config)
     assert [(c.kwargs["init_date"], c.kwargs["member"]) for c in run_forecast.call_args_list] == [

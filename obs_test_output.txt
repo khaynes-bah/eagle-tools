@@ -1,0 +1,79 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.13, pytest-7.4.4, pluggy-1.6.0 -- C:\Users\618883\AppData\Local\miniforge3\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\618883\Documents\GitHub\eagle-tools
+configfile: pyproject.toml
+plugins: anyio-4.14.2, hydra-core-1.3.8, asyncio-0.18.3, typeguard-4.6.0
+asyncio: mode=Mode.LEGACY
+collecting ... collected 37 items
+
+test_obs_metrics.py::TestDewpointToSpecificHumidity::test_basic_conversion PASSED [  2%]
+test_obs_metrics.py::TestDewpointToSpecificHumidity::test_array_conversion PASSED [  5%]
+test_obs_metrics.py::TestDewpointToSpecificHumidity::test_higher_temperature_higher_humidity PASSED [  8%]
+test_obs_metrics.py::TestDewpointToSpecificHumidity::test_freezing_point PASSED [ 10%]
+test_obs_metrics.py::TestIsUpperAir::test_upper_air_variable PASSED      [ 13%]
+test_obs_metrics.py::TestIsUpperAir::test_surface_variable PASSED        [ 16%]
+test_obs_metrics.py::TestIsUpperAir::test_missing_variable PASSED        [ 18%]
+test_obs_metrics.py::TestIsUpperAir::test_multiple_registries_with_same_var PASSED [ 21%]
+test_obs_metrics.py::TestAlignObsToForecastTimes::test_exact_match FAILED [ 24%]
+test_obs_metrics.py::TestAlignObsToForecastTimes::test_no_matches FAILED [ 27%]
+test_obs_metrics.py::TestAlignObsToForecastTimes::test_obs_at_window_boundaries FAILED [ 29%]
+test_obs_metrics.py::TestApplyQcFilter::test_qc_masking PASSED           [ 32%]
+test_obs_metrics.py::TestApplyQcFilter::test_nan_qc_not_masked PASSED    [ 35%]
+test_obs_metrics.py::TestApplyQcFilter::test_missing_qc_column PASSED    [ 37%]
+test_obs_metrics.py::TestApplyQcFilter::test_wind_variable_qc PASSED     [ 40%]
+test_obs_metrics.py::TestDeriveWindComponents::test_zonal_wind_derivation PASSED [ 43%]
+test_obs_metrics.py::TestDeriveWindComponents::test_meridional_wind_derivation PASSED [ 45%]
+test_obs_metrics.py::TestDeriveWindComponents::test_missing_wind_data PASSED [ 48%]
+test_obs_metrics.py::TestConvertObsUnits::test_unit_conversion_applied FAILED [ 51%]
+test_obs_metrics.py::TestConvertObsUnits::test_no_conversion_when_none PASSED [ 54%]
+test_obs_metrics.py::TestConvertObsUnits::test_missing_obs_column PASSED [ 56%]
+test_obs_metrics.py::TestComputeMetricsSingle::test_perfect_forecast PASSED [ 59%]
+test_obs_metrics.py::TestComputeMetricsSingle::test_constant_error PASSED [ 62%]
+test_obs_metrics.py::TestComputeMetricsSingle::test_missing_data_handling PASSED [ 64%]
+test_obs_metrics.py::TestComputeMetricsSingle::test_all_invalid_data PASSED [ 67%]
+test_obs_metrics.py::TestComputeMetricsSingle::test_negative_errors FAILED [ 70%]
+test_obs_metrics.py::TestComputeObsMetrics::test_deterministic_metrics PASSED [ 72%]
+test_obs_metrics.py::TestComputeObsMetrics::test_ensemble_metrics PASSED [ 75%]
+test_obs_metrics.py::TestComputeObsMetrics::test_ensemble_all_nan PASSED [ 78%]
+test_obs_metrics.py::TestParseSubregions::test_latitude_only PASSED      [ 81%]
+test_obs_metrics.py::TestParseSubregions::test_longitude_wrapping PASSED [ 83%]
+test_obs_metrics.py::TestParseSubregions::test_missing_bounds_error PASSED [ 86%]
+test_obs_metrics.py::TestParseSubregions::test_longitude_only PASSED     [ 89%]
+test_obs_metrics.py::TestSubregionMask::test_latitude_filtering PASSED   [ 91%]
+test_obs_metrics.py::TestSubregionMask::test_longitude_filtering FAILED  [ 94%]
+test_obs_metrics.py::TestSubregionMask::test_longitude_wrapping_case PASSED [ 97%]
+test_obs_metrics.py::TestSubregionMask::test_poles PASSED                [100%]
+
+============================== warnings summary ===============================
+..\..\..\..\..\AppData\Local\miniforge3\Lib\site-packages\ufs2arco\mpi.py:12
+  C:\Users\618883\AppData\Local\miniforge3\Lib\site-packages\ufs2arco\mpi.py:12: UserWarning: ufs2arco.mpi: Unable to import mpi4py, cannot use this module
+    warnings.warn(f"ufs2arco.mpi: Unable to import mpi4py, cannot use this module")
+
+..\..\..\..\..\AppData\Local\miniforge3\Lib\site-packages\pytest_asyncio\plugin.py:191
+  C:\Users\618883\AppData\Local\miniforge3\Lib\site-packages\pytest_asyncio\plugin.py:191: DeprecationWarning: The 'asyncio_mode' default value will change to 'strict' in future, please explicitly use 'asyncio_mode=strict' or 'asyncio_mode=auto' in pytest configuration file.
+    config.issue_config_time_warning(LEGACY_MODE, stacklevel=2)
+
+tests/unit/test_obs_metrics.py::TestComputeObsMetrics::test_deterministic_metrics
+  C:\Users\618883\Documents\GitHub\eagle-tools\src\eagle\tools\obs_metrics.py:496: UserWarning: Converting non-nanosecond precision datetime values to nanosecond precision. This behavior can eventually be relaxed in xarray, as it is an artifact from pandas which is now beginning to support non-nanosecond precision values. This warning is caused by passing non-nanosecond np.datetime64 or np.timedelta64 values to the DataArray or Variable constructor; it can be silenced by converting the values to nanosecond precision ahead of time.
+    xds = xds.expand_dims({"time": [vtime]})
+
+tests/unit/test_obs_metrics.py::TestComputeObsMetrics::test_ensemble_metrics
+tests/unit/test_obs_metrics.py::TestComputeObsMetrics::test_ensemble_all_nan
+  C:\Users\618883\Documents\GitHub\eagle-tools\src\eagle\tools\obs_metrics.py:548: UserWarning: Converting non-nanosecond precision datetime values to nanosecond precision. This behavior can eventually be relaxed in xarray, as it is an artifact from pandas which is now beginning to support non-nanosecond precision values. This warning is caused by passing non-nanosecond np.datetime64 or np.timedelta64 values to the DataArray or Variable constructor; it can be silenced by converting the values to nanosecond precision ahead of time.
+    xds = xds.expand_dims({"time": [vtime]})
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED test_obs_metrics.py::TestAlignObsToForecastTimes::test_exact_match - T...
+FAILED test_obs_metrics.py::TestAlignObsToForecastTimes::test_no_matches - Ty...
+FAILED test_obs_metrics.py::TestAlignObsToForecastTimes::test_obs_at_window_boundaries
+FAILED test_obs_metrics.py::TestConvertObsUnits::test_unit_conversion_applied
+FAILED test_obs_metrics.py::TestComputeMetricsSingle::test_negative_errors - ...
+FAILED test_obs_metrics.py::TestSubregionMask::test_longitude_filtering - Ass...
+================== 6 failed, 31 passed, 5 warnings in 24.34s ==================
+
+================================================================================
+
+
+Return code: 1
