@@ -1,11 +1,11 @@
-# eagle-tools
+# EAGLE Tools
 
-Tools for processing and evaluating anemoi-based EAGLE ML models
+Tools for processing and evaluating Anemoi-based EAGLE ML models.
 
 ## ⚠️  Disclaimer ⚠️
 
-This package is pip-installable, but it is more in the form of research code
-rather than well-documented and tested software.
+This package is pip-installable, but it is research code rather than
+well-documented and tested software.
 There are likely better and more efficient ways to accomplish the main
 functionality of this package, but this gets the job done.
 
@@ -25,19 +25,29 @@ Opt into additional features with bracketed extras:
 | Extra | Enables | Install |
 | --- | --- | --- |
 | `eagle-pipeline` | `inference`, `prewxvx`, `postwxvx` | `pip install 'eagle-tools[eagle-pipeline]'` |
-| `plotting` | `figures` | `pip install 'eagle-tools[plotting]'` |
-| `movies` | `movies` and xmovie | `pip install 'eagle-tools[movies]'` |
-| `evaluation` | `metrics`, `spatial`, `spectra` | `pip install 'eagle-tools[evaluation]'` |
+| `plotting` | `figures`, `movies` (xmovie separate), `performance-heatmap`, `performance-violin` | `pip install 'eagle-tools[plotting]'` |
+| `evaluation` | `metrics`, `spatial`, `spectra`, `obs-metrics` | `pip install 'eagle-tools[evaluation]'` |
 | `aml` | `amlsync` (sync MLflow logs to Azure ML) | `pip install 'eagle-tools[aml]'` |
-| `all` | everything pip-installable | `pip install 'eagle-tools[all]'` |
+| `all` | all package-defined runtime extras (not xmovie or conda/system deps) | `pip install 'eagle-tools[all]'` |
 | `dev` | pip-installable test/development dependencies (excluding xmovie) | `pip install -e '.[dev]'` |
 
 You can combine groups, e.g. `pip install 'eagle-tools[plotting,evaluation]'`.
 
-A couple of dependencies are only available on conda and are therefore **not**
-pulled in by any extra:
-- `xesmf` — required by the `postprocess` command
-- `mpi` / `mpi4py` — required for MPI-parallelized `metrics` / `spectra` runs
+Movies require the `plotting` extra and the separately installed `xmovie`
+package:
+
+```bash
+pip install 'eagle-tools[plotting]'
+pip install git+https://github.com/timothyas/xmovie.git@feature/gif-scale
+```
+
+The `all` extra includes all package-defined runtime extras, but it does not
+include xmovie or conda/system dependencies.
+
+The following dependencies are **not** pulled in by any extra:
+- `xesmf` — conda-only and required by the `postprocess` command.
+- An MPI implementation plus `mpi4py` — required for MPI-parallelized
+  `metrics` / `spectra` runs.
 
 ### Install as a user
 
@@ -50,7 +60,7 @@ installed via pip.
 Note also that the module load statements are for working on Perlmutter, and
 would need to be changed for different machines.
 
-```
+```bash
 module load cudnn nccl
 conda create -n eagle -c conda-forge python=3.12 ufs2arco
 conda activate eagle
@@ -70,7 +80,7 @@ since this may be necessary to hook up to prebuilt MPI distributions on differen
 
 ### Install as a developer (Perlmutter example)
 
-It is sometimes necessary to install anemoi, ufs2arco, and eagle-tools repos so
+It is sometimes necessary to install Anemoi, ufs2arco, and EAGLE Tools repos so
 that they are modifiable.
 This requires a slightly different path than the one outlined above.
 The following steps worked on Perlmutter on Dec 9, 2025.
@@ -83,7 +93,7 @@ This will need to be changed as necessary based on your repo locations.
 Also, developers may not need to install editable versions of every single repo
 as is done here, it's up to you.
 
-```
+```bash
 module load cudnn nccl
 export repo_path=$HOME
 conda create -n eagle -c conda-forge python=3.12 xesmf esmf=*=nompi* jupyter seaborn
@@ -109,7 +119,7 @@ pip install "mlflow-skinny<3.0"
 The unit tests run on small synthetic datasets, so they need no external data.
 From the repo root, in the `eagle` environment:
 
-```
+```bash
 pip install -e ".[dev]"
 coverage run -m pytest -m unit
 coverage report
@@ -123,34 +133,34 @@ when xmovie is unavailable.
 CI runs the same commands in the environment defined in
 `.github/environment.yaml`.
 
-
 ## Usage
 
 Every command except `amlsync` takes a single YAML config file:
 
-```
-eagle-tools <command> config.yaml
+```bash
+eagle-tools COMMAND config.yaml
 ```
 
-Ready-to-edit example configs for every command live in [`examples/`](examples/).
-Full documentation of each config option is available with
-`eagle-tools <command> --help`.
+To use an example, copy its YAML block from the
+[Example configurations](#example-configurations) appendix into a local file
+such as `config.yaml`, then pass that path to the CLI. Full documentation of
+each config option is available with `eagle-tools COMMAND --help`.
 
 | Command | Description | Extra | Example config |
 | --- | --- | --- | --- |
-| `inference` | Run anemoi-inference over many initial conditions | `eagle-pipeline` | [inference.yaml](examples/inference.yaml) |
-| `postprocess` | Split/regrid nested output into LAM and global files | `all` + `xesmf` | [postprocess.yaml](examples/postprocess.yaml) |
-| `metrics` | Area-weighted RMSE and MAE vs. a target dataset | `evaluation` | [metrics.yaml](examples/metrics.yaml) |
-| `spatial` | Spatial maps of RMSE and MAE | `evaluation` | [spatial.yaml](examples/spatial.yaml) |
-| `spatial-forecast` | Spatial RMSE/MAE between two forecasts | `evaluation` | [spatial_forecast.yaml](examples/spatial_forecast.yaml) |
-| `spectra` | Power spectra | `evaluation` | [spectra.yaml](examples/spectra.yaml) |
-| `figures` | Target vs. prediction maps at one time | `plotting` | [figures.yaml](examples/figures.yaml) |
-| `movies` | Target vs. prediction animations | `plotting` | [movies.yaml](examples/movies.yaml) |
-| `obs-metrics` | Verify forecasts against observations | `evaluation` | [obs_metrics.yaml](examples/obs_metrics.yaml) |
-| `prewxvx` | Prepare forecasts for wxvx | `eagle-pipeline` | [prewxvx.yaml](examples/prewxvx.yaml) |
-| `postwxvx` | Gather wxvx statistics | `eagle-pipeline` | [postwxvx.yaml](examples/postwxvx.yaml) |
-| `performance-heatmap` | Regional improvement heatmaps | `plotting` | [performance_heatmap.yaml](examples/performance_heatmap.yaml) |
-| `performance-violin` | All-response violin plots | `plotting` | [performance_violin.yaml](examples/performance_violin.yaml) |
+| `inference` | Run Anemoi inference over many initial conditions | `eagle-pipeline` | [Inference configuration](#inference-configuration) |
+| `postprocess` | Split/regrid nested output into LAM and global files | `all` + `xesmf` | [Postprocess configuration](#postprocess-configuration) |
+| `metrics` | Area-weighted RMSE and MAE versus a target dataset | `evaluation` | [Metrics configuration](#metrics-configuration) |
+| `spatial` | Spatial maps of RMSE and MAE | `evaluation` | [Spatial configuration](#spatial-configuration) |
+| `spatial-forecast` | Spatial RMSE/MAE between two forecasts | `evaluation` | [Spatial forecast configuration](#spatial-forecast-configuration) |
+| `spectra` | Power spectra | `evaluation` | [Spectra configuration](#spectra-configuration) |
+| `figures` | Target versus prediction maps at one time | `plotting` | [Figures configuration](#figures-configuration) |
+| `movies` | Target versus prediction animations | `plotting` + xmovie | [Movies configuration](#movies-configuration) |
+| `obs-metrics` | Verify forecasts against observations | `evaluation` | [Observation metrics configuration](#observation-metrics-configuration) |
+| `prewxvx` | Prepare forecasts for wxvx | `eagle-pipeline` | [Prewxvx configuration](#prewxvx-configuration) |
+| `postwxvx` | Gather wxvx statistics | `eagle-pipeline` | [Postwxvx configuration](#postwxvx-configuration) |
+| `performance-heatmap` | Regional improvement heatmaps | `plotting` | [Performance heatmap configuration](#performance-heatmap-configuration) |
+| `performance-violin` | All-response violin plots | `plotting` | [Performance violin configuration](#performance-violin-configuration) |
 | `amlsync` | Sync offline MLflow logs to Azure ML | `aml` | (command-line options) |
 
 ### Conventions shared by most commands
@@ -160,13 +170,13 @@ Full documentation of each config option is available with
 - **Forecast files:** with `from_anemoi: true` (default), forecasts are read
   from `{forecast_path}/{t0:%Y-%m-%dT%H}.{lead_time}h.nc`, which is the layout
   `inference` writes. With `from_anemoi: false`, `forecast_path` is a
-  ufs2arco-style forecast zarr store.
+  ufs2arco-style forecast Zarr store.
 - **`model_type`:** one of `global`, `lam`, `nested-lam` (LAM part of a nested
   model) or `nested-global` (nested model regridded to a regular global grid).
   Nested models need `lam_index` (number of LAM grid points). Lambert
   Conformal LAM grids need `lcc_info: {n_x: ..., n_y: ...}`. `nested-global`
   also needs `forecast_regrid_kwargs` and `anemoi_reference_dataset_kwargs`
-  (see [metrics.yaml](examples/metrics.yaml)).
+  (see the [metrics configuration](#metrics-configuration)).
 - **Subsetting:** `vars_of_interest` and `levels` limit the variables and
   pressure levels processed.
 - **Edge trimming:** `trim_edge` / `trim_forecast_edge` take
@@ -180,20 +190,20 @@ Full documentation of each config option is available with
 
 ### Inference
 
-Runs [anemoi-inference](https://anemoi.readthedocs.io/projects/inference/en/latest/)
+Runs [Anemoi inference](https://anemoi.readthedocs.io/projects/inference/en/latest/)
 once per initial condition, loading the model from `checkpoint_path` only once.
-Initial conditions come from the anemoi dataset described by
+Initial conditions come from the Anemoi dataset described by
 `input_dataset_kwargs`.
 
-```
-eagle-tools inference examples/inference.yaml
-srun --ntasks=4 --gpus-per-task=1 eagle-tools inference examples/inference.yaml   # one GPU per rank
+```bash
+eagle-tools inference config.yaml
+srun --ntasks=4 --gpus-per-task=1 eagle-tools inference config.yaml  # one GPU per rank
 ```
 
 - Output: `{output_path}/{t0}.{lead_time}h[.member{NNN}][.lam].{nc|zarr|grib}`
 - `output_format`: `netcdf` (default), `zarr`, `grib`, or `tee` with a
   `tee: [netcdf, grib]` list. Use `grib_template` to configure GRIB encoding.
-- `vars_of_interest` / `vars_to_drop` (only one) use anemoi names with a level
+- `vars_of_interest` / `vars_to_drop` (only one) use Anemoi names with a level
   suffix, e.g. `t_850`.
 - `n_members` and `base_seed` support stochastic models. `extract_lam` saves
   only the LAM domain of a nested model. `overwrite_existing: false` skips
@@ -207,17 +217,17 @@ working directory as `lam_{t0}.240h.nc` and `global_{t0}.240h.nc`. It
 currently expects 240 h input files at
 `{raw_inference_files_base_path}/{t0}.240h.nc`. Requires `xesmf` (conda).
 
-```
-eagle-tools postprocess examples/postprocess.yaml
+```bash
+eagle-tools postprocess config.yaml
 ```
 
 ### Averaged Error Metrics
 
-Grid-cell-area-weighted RMSE and MAE against the anemoi dataset at
+Grid-cell-area-weighted RMSE and MAE against the Anemoi dataset at
 `verification_dataset_path`, averaged over space and kept per t0 and lead time.
 
-```
-eagle-tools metrics examples/metrics.yaml
+```bash
+eagle-tools metrics config.yaml
 ```
 
 - Output: `{output_path}/{rmse,mae}.{model_type}.nc`
@@ -231,8 +241,8 @@ eagle-tools metrics examples/metrics.yaml
 Same inputs as `metrics`, but averages over initial conditions rather than
 space, producing maps per lead time.
 
-```
-eagle-tools spatial examples/spatial.yaml
+```bash
+eagle-tools spatial config.yaml
 ```
 
 - Output: `{output_path}/spatial.{rmse,mae}.{model_type}.nc`, or
@@ -244,21 +254,21 @@ Spatial RMSE/MAE where `forecast1` is the reference and `forecast2` the
 prediction. Each forecast block has its own `model_type`, `path`,
 `from_anemoi`, `lam_index`, `trim_edge`, `lcc_info` and regrid options.
 
-```
-eagle-tools spatial-forecast examples/spatial_forecast.yaml
+```bash
+eagle-tools spatial-forecast config.yaml
 ```
 
 - Output: `{output_path}/spatial.{rmse,mae}.{fc1_type}v{fc2_type}.fc1vfc2.nc`
 - `decompose: {enabled: true, max_fhr: 48}` also writes a per-t0 difference
-  zarr and bias/variance/RMSE decomposition maps.
+  Zarr and bias/variance/RMSE decomposition maps.
 
 ### Power Spectra
 
 Power spectrum of the forecasts, averaged over initial conditions. No
 verification dataset is needed.
 
-```
-eagle-tools spectra examples/spectra.yaml
+```bash
+eagle-tools spectra config.yaml
 ```
 
 - Output: `{output_path}/spectra.{model_type}.nc`
@@ -271,8 +281,8 @@ stations from NNJA via `nnja_ai.DataCatalog`), applies PREPBUFR QC filtering,
 and computes RMSE, MAE, bias and count per lead time. Observation sources are
 configured in `src/eagle/tools/config/obs_metrics.yaml`.
 
-```
-eagle-tools obs-metrics examples/obs_metrics.yaml
+```bash
+eagle-tools obs-metrics config.yaml
 ```
 
 - Output: `{output_path}/{metric}.convobs.{model_type}[.{region}].nc`, which
@@ -288,10 +298,10 @@ eagle-tools obs-metrics examples/obs_metrics.yaml
 gathers MET `_cnt.txt` statistics into one NetCDF per variable with
 dimensions `(t0, fhr)`.
 
-```
-eagle-tools prewxvx examples/prewxvx.yaml
+```bash
+eagle-tools prewxvx config.yaml
 # ... run wxvx ...
-eagle-tools postwxvx examples/postwxvx.yaml
+eagle-tools postwxvx config.yaml
 ```
 
 - `prewxvx` output:
@@ -311,9 +321,9 @@ For figures, `end_date` is the time plotted from the forecast initialized at
 `start_date`. For movies, every timestamp between `start_date` and `end_date`
 is shown.
 
-```
-eagle-tools figures examples/figures.yaml
-eagle-tools movies examples/movies.yaml
+```bash
+eagle-tools figures config.yaml
+eagle-tools movies config.yaml
 ```
 
 - Output: `{output_path}/{variable}[.level{level}].{t0}.{tf}.{jpeg|gif|mp4}`
@@ -329,9 +339,9 @@ eagle-tools movies examples/movies.yaml
 Scorecard-style plots built from metric NetCDF files (e.g. `obs-metrics`
 output): regional improvement heatmaps and all-response violin plots.
 
-```
-eagle-tools performance-heatmap examples/performance_heatmap.yaml
-eagle-tools performance-violin examples/performance_violin.yaml
+```bash
+eagle-tools performance-heatmap config.yaml
+eagle-tools performance-violin config.yaml
 ```
 
 Fully annotated configs are also packaged in
@@ -344,7 +354,7 @@ in YAML when needed.
 
 Expected input layout:
 
-```
+```text
 new_data/
   nested_eagle_global_2025/
     rmse.convobs.nested-global.nc
@@ -370,7 +380,7 @@ before matching.
 
 If directory names differ from the defaults, override only those:
 
-```
+```yaml
 models:
   gfs:
     directory: my_gfs_scores
@@ -390,488 +400,23 @@ Uploads an offline MLflow experiment to Azure Machine Learning. Takes no YAML
 config. Requires `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_CLIENT_ID`
 and `AZURE_CLIENT_SECRET` in the environment.
 
-```
+```bash
 eagle-tools amlsync \
     --offline_path /path/to/training/logs/mlflow \
     --local_id <18-character experiment ID> \
     --remote_name <AML experiment group>
 ```
-# Example config for:  eagle-tools performance-violin examples/performance_violin.yaml
-# Full annotated version: src/eagle/tools/config/performance_violin.yaml
 
-metric: rmse
-input_path: /path/to/scores
-output_path: /path/to/plots
+## Example configurations
 
-require_exact_time_match: true
-equal_samples: true
+Copy an example into a local YAML file such as `config.yaml`, then pass
+that path to the CLI. The examples are ordered to match the command table,
+and each fenced block is an independent YAML document.
 
-plots:
-  - title: "Forecast RMSE Guidance: All Responses"
-    regions: [global, conus]
-    lead_hours: [24, 240]
-    models: [nested_eagle_global, gfs, aigfs, aifs]
-  - title: "CONUS, first 48 hours"
-    regions: [conus]
-    lead_hours: [0, 48]
-    models: [nested_eagle_lam, gfs, hrrr]
+### Inference configuration
 
-# Example config for:  eagle-tools performance-heatmap examples/performance_heatmap.yaml
-# Full annotated version: src/eagle/tools/config/performance_heatmap.yaml
-#
-# input_path/ contains one directory per model, e.g.
-#   nested_eagle_global_2025/rmse.convobs.nested-global[.conus].nc
-#   gfs_2025/rmse.convobs.global[.conus].nc
-
-metric: rmse
-input_path: /path/to/scores
-output_path: /path/to/plots
-
-require_exact_time_match: true
-# years: [2025]
-# months: [1, 2, 12]
-# start_date: "2025-01-01"
-# end_date: "2025-12-31"
-
-# Only needed if directory names differ from the defaults
-# models:
-#   gfs:
-#     directory: my_gfs_scores
-
-plots:
-  - candidate_model: nested_eagle_global
-    baseline_model: gfs
-  - candidate_model: nested_eagle_global
-    baseline_model: aifs
-
-# Example config for:  eagle-tools postwxvx examples/postwxvx.yaml
-#
-# Gather wxvx/MET continuous statistics (_cnt.txt) into one NetCDF per
-# variable with dimensions (t0, fhr). Reads
-#   {work_path}/run/stats/{YYYYMMDD}/{HH}/{fhr:03d}/{stat_prefix}_{var}_{fhr:02d}0000L_{valid}V_cnt.txt
-# and writes
-#   {work_path}/{variable}.nc
-# Missing files are logged and filled with NaN. MPI is not supported.
-
-work_path: ${SCRATCH}/eagle/wxvx/run-global   # the wxvx workdir
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-
-leadtimes:
-  start: 6
-  end: 240
-  step: 6
-
-stat_prefix: grid_stat_eagle
-variable_prefixes:
-  - T2M
-  - SPFH2M
-  - U10M
-  - V10M
-  - T_P850
-  - HGT_P500
-
-# Example config for:  eagle-tools prewxvx examples/prewxvx.yaml
-#
-# Convert forecasts to regular 2D grids with metadata for wxvx/MET.
-# Reads  {forecast_path}/{t0}.{lead_time}h.{ext}
-# Writes {output_path}/{model_type}.{t0}.{lead_time}h[.timestep_{time}][.variable_{var}].{ext}
-
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/wxvx/forecasts
-model_type: global                  # global | lam | nested-lam | nested-global
-lead_time: 240
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-
-# --- Optional ---
-format: netcdf                      # netcdf | zarr | grib (input and output)
-from_anemoi: true
-vars_of_interest: [2m_temperature, temperature, geopotential]
-levels: [500, 850]
-rename_to_longnames: false
-# member: 0
-
-per_timestep: false                 # one file per output time
-per_variable: false                 # one file per variable
-chunks:
-  time: 1
-
-# LAM only: rename x/y coordinates to longitude/latitude
-rename_curvilinear_coords_to_latlon: true
-
-# Extra metadata added to the output
-attributes:
-  dataset:
-    title: "EAGLE forecast for wxvx"
-  variables:
-    2m_temperature:
-      units: K
-
-# lam_index: 1905141
-# lcc_info: {n_x: 1799, n_y: 1059}
-# trim_forecast_edge: [10, 11, 10, 11]
-# forecast_regrid_kwargs: ...       # required for nested-global, see metrics.yaml
-# anemoi_reference_dataset_kwargs: ...
-
-use_mpi: false
-log_path: eagle-logs/prewxvx
-
-
-# Example config for:  eagle-tools obs-metrics examples/obs_metrics.yaml
-#
-# Verify forecasts against conventional observations (radiosondes, surface
-# stations) from NNJA (nnja_ai.DataCatalog). Forecasts are interpolated to
-# observation locations; RMSE, MAE, bias and count are computed per lead time.
-# Output:
-#   {output_path}/{metric}.convobs.{model_type}[.{region}].nc
-#
-# Observation datasets / QC variables: src/eagle/tools/config/obs_metrics.yaml
-
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/evaluation/obs_metrics
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T12"
-freq: 12h                           # radiosondes are mostly 00z / 12z
-lead_time: 240
-
-model_type: global
-
-# Derived wind_speed / 10m_wind_speed need their components listed too
-vars_of_interest:
-  - temperature
-  - geopotential_height
-  - specific_humidity
-  - zonal_wind
-  - meridional_wind
-  - wind_speed
-  - 2m_temperature
-  - 10m_zonal_wind
-  - 10m_meridional_wind
-  - 10m_wind_speed
-levels: [250, 500, 850]             # hPa; default is all forecast levels
-
-temporal_window: 30min              # +/- window matching obs to valid time
-max_qc_value: 2                     # keep obs with PREPBUFR QC flag <= this
-
-subregions:
-  conus:
-    latitude: [25, 50]
-    longitude: [-125, -65]
-
-from_anemoi: true
-# n_members: 1                      # > 1 adds spread, CRPS, ensemble-mean scores
-# lam_index: 1905141
-# lcc_info: {n_x: 1799, n_y: 1059}
-# trim_forecast_edge: [10, 11, 10, 11]
-# forecast_regrid_kwargs: ...       # required for nested-global, see metrics.yaml
-# anemoi_reference_dataset_kwargs: ...
-
-use_mpi: false
-log_path: eagle-logs/obs_metrics
-
-
-# Example config for:  eagle-tools movies examples/movies.yaml
-#
-# Same keys as figures.yaml, but every timestamp between start_date and
-# end_date is animated. Output per variable (and level):
-#   {output_path}/{variable}[.level{level}].{t0}.{tf}.gif / .mp4
-
-model_type: global
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/movies
-start_date: "2023-01-01T00"         # forecast initialization (t0), first frame
-end_date: "2023-01-11T00"           # last frame
-lead_time: 240
-
-verification_dataset_kwargs:
-  dataset: ${SCRATCH}/eagle/data/gfs.validation.zarr
-
-vars_of_interest: [2m_temperature, 10m_wind_speed]
-
-model_name: "EAGLE"
-target_name: "GFS Analysis"
-
-fig_kwargs:
-  dpi: 100
-
-# Example config for:  eagle-tools figures examples/figures.yaml
-#
-# Side-by-side maps of target vs. prediction at one time (end_date) from the
-# forecast initialized at start_date. Output per variable (and level):
-#   {output_path}/{variable}[.level{level}].{t0}.{tf}.jpeg
-#
-# Plot defaults (colormaps, limits, units, projection) live in
-# src/eagle/tools/config/defaults.yaml and can be overridden here.
-
-model_type: global
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/figures
-start_date: "2023-01-01T00"         # forecast initialization (t0)
-end_date: "2023-01-03T00"           # valid time that gets plotted
-lead_time: 240
-
-# Passed to anemoi.datasets.open_dataset to load the target data
-verification_dataset_kwargs:
-  dataset: ${SCRATCH}/eagle/data/gfs.validation.zarr
-
-vars_of_interest: [2m_temperature, 10m_wind_speed, temperature]
-levels: [850]
-
-model_name: "EAGLE"
-target_name: "GFS Analysis"
-
-from_anemoi: true
-# member: 0
-# lam_index: 1905141
-# lcc_info: {n_x: 1799, n_y: 1059}
-# trim_forecast_edge: [10, 11, 10, 11]
-
-fig_kwargs:
-  dpi: 150
-  projection: Robinson
-  cartopy_features:
-    coastlines:
-      resolution: "50m"
-    borders:
-      edgecolor: gray
-      linewidth: 0.5
-
-per_variable_kwargs:
-  2m_temperature:
-    vmin: -30
-    vmax: 40
-
-# Optional contour overlay, e.g. 500 hPa geopotential on every map
-# contours:
-#   variable: geopotential
-#   level: 500
-#   levels: 12
-#   colors: black
-#   linewidths: 0.6
-#   clabel: true
-
-# Example config for:  eagle-tools spectra examples/spectra.yaml
-#
-# Power spectra of the forecasts, averaged over initial conditions.
-# Output:
-#   {output_path}/spectra.{model_type}.nc
-
-model_type: global                  # global | lam | nested-lam | nested-global
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/evaluation/spectra
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-lead_time: 240
-
-vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind]
-levels: [500, 850]
-
-min_delta_lat: 0.0003               # parameter for the spectrum computation
-# fhr_select: [24, 120, 240]        # only compute at these lead times
-# member: 0                         # ensemble member to use
-
-from_anemoi: true
-# lam_index: 1905141
-# lcc_info: {n_x: 1799, n_y: 1059}
-# trim_forecast_edge: [10, 11, 10, 11]
-# forecast_regrid_kwargs: ...       # required for nested-global, see metrics.yaml
-# anemoi_reference_dataset_kwargs: ...
-
-use_mpi: false
-log_path: eagle-logs/spectra
-
-# Example config for:  eagle-tools spatial-forecast examples/spatial_forecast.yaml
-#
-# Spatial RMSE/MAE maps between two forecasts. forecast1 is the reference
-# ("target"), forecast2 is the "prediction". Each may have its own model_type
-# and file format. Outputs:
-#   {output_path}/spatial.{rmse,mae}.{fc1_model_type}v{fc2_model_type}.fc1vfc2.nc
-# or, with keep_t0: true,
-#   {output_path}/spatial.{rmse,mae}.perIC.{fc1_model_type}v{fc2_model_type}.fc1vfc2.nc
-
-output_path: ${SCRATCH}/eagle/evaluation/spatial_forecast
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-lead_time: 240
-
-vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind]
-levels: [500, 850]
-
-forecast1:
-  model_type: global
-  path: ${SCRATCH}/eagle/inference/global-run   # dir of {t0}.{lead_time}h.nc files
-  from_anemoi: true
-
-forecast2:
-  model_type: nested-global
-  path: ${SCRATCH}/eagle/inference/nested-run
-  from_anemoi: true
-  lam_index: 1905141
-  horizontal_regrid_kwargs:                     # required for nested-global
-    target_grid_path: ${SCRATCH}/eagle/grids/global_quarter_degree.nc
-    regridder_kwargs:
-      method: conservative_normed
-      reuse_weights: true
-      filename: ${SCRATCH}/eagle/grids/conservative_lam_to_global.nc
-  anemoi_reference_dataset_kwargs:
-    dataset: ${SCRATCH}/eagle/data/gfs.zarr
-  # trim_edge: [10, 11, 10, 11]
-  # lcc_info: {n_x: 1799, n_y: 1059}            # for lam / nested-lam
-
-keep_t0: false
-
-# Optional bias/variance decomposition: writes a per-t0 signed-difference zarr
-# (truncated to max_fhr) plus bias/variance/rmse maps.
-# decompose:
-#   enabled: true
-#   max_fhr: 48
-#   zarr_path: ${SCRATCH}/eagle/evaluation/spatial_forecast/diff.perIC.fc1vfc2.zarr
-
-use_mpi: false
-log_path: eagle-logs/spatial_forecast
-
-# Example config for:  eagle-tools spatial examples/spatial.yaml
-#
-# Spatial maps of RMSE and MAE per lead time, averaged over initial conditions.
-# Outputs:
-#   {output_path}/spatial.rmse.{model_type}.nc
-#   {output_path}/spatial.mae.{model_type}.nc
-# or, with keep_t0: true,
-#   {output_path}/spatial.{rmse,mae}.perIC.{model_type}.nc
-#
-# Accepts the same grid/forecast keys as metrics.yaml.
-
-model_type: global                  # global | lam | nested-lam | nested-global
-verification_dataset_path: ${SCRATCH}/eagle/data/gfs.validation.zarr
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/evaluation/spatial
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-lead_time: 240
-
-vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind, temperature]
-levels: [500, 850]
-
-# Keep t0 as a dimension instead of averaging (large output, lots of memory)
-keep_t0: false
-
-from_anemoi: true
-# lam_index: 1905141
-# lcc_info: {n_x: 1799, n_y: 1059}
-# trim_edge: [10, 11, 10, 11]
-# trim_forecast_edge: [10, 11, 10, 11]
-# forecast_regrid_kwargs: ...       # see metrics.yaml
-# anemoi_reference_dataset_kwargs: ...
-
-use_mpi: false
-log_path: eagle-logs/spatial
-
-# Example config for:  eagle-tools metrics examples/metrics.yaml
-#
-# Grid-cell-area-weighted RMSE and MAE versus an anemoi target dataset,
-# averaged over space, kept per initial condition (t0) and lead time (fhr).
-# Outputs:
-#   {output_path}/rmse.{model_type}.nc
-#   {output_path}/mae.{model_type}.nc
-#   {output_path}/{rmse,mae}.{model_type}.{region}.nc   (one per subregion)
-#   {output_path}/subregions.{model_type}.nc            (subregion masks)
-
-# --- Required ---
-model_type: global                  # global | lam | nested-lam | nested-global
-verification_dataset_path: ${SCRATCH}/eagle/data/gfs.validation.zarr
-forecast_path: ${SCRATCH}/eagle/inference
-output_path: ${SCRATCH}/eagle/evaluation/metrics
-start_date: "2023-01-01T00"
-end_date: "2023-01-31T18"
-freq: 6h
-lead_time: 240
-
-# --- Optional subsetting ---
-vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind, temperature, geopotential]
-levels: [250, 500, 850]
-
-# Regional metrics in addition to the full field ("global").
-# Longitudes are in [-180, 180].
-subregions:
-  conus:
-    latitude: [25, 50]
-    longitude: [-125, -65]
-  tropics:
-    latitude: [-20, 20]
-
-# --- Forecast format ---
-from_anemoi: true                   # false => ufs2arco-style forecast zarr at forecast_path
-# n_members: 1                      # > 1 adds ensemble metrics (spread, CRPS, ...)
-
-# --- Nested / LAM options ---
-# lam_index: 1905141                # number of LAM grid points (nested-lam / nested-global)
-# lcc_info: {n_x: 1799, n_y: 1059}  # post-trim LAM grid size for LCC grids
-# trim_edge: [10, 11, 10, 11]       # trim verification dataset edges
-# trim_forecast_edge: [10, 11, 10, 11]
-
-# nested-global: conservatively regrid the nested forecast to a regular grid
-# forecast_regrid_kwargs:
-#   target_grid_path: ${SCRATCH}/eagle/grids/global_quarter_degree.nc
-#   regridder_kwargs:
-#     method: conservative_normed
-#     reuse_weights: true
-#     filename: ${SCRATCH}/eagle/grids/conservative_lam_to_global.nc
-# anemoi_reference_dataset_kwargs:  # used to build the mask on the target grid
-#   dataset: ${SCRATCH}/eagle/data/gfs.zarr
-# target_regrid_kwargs: {}          # same form, applied to the verification data
-
-# --- Parallelism ---
-#   srun --ntasks=8 eagle-tools metrics examples/metrics.yaml
-use_mpi: false
-log_path: eagle-logs/metrics
-
-# Example config for:  eagle-tools postprocess examples/postprocess.yaml
-#
-# For nested (global + LAM) anemoi-inference output. For every t0 this reads
-#   {raw_inference_files_base_path}/{t0:%Y-%m-%dT%H}.240h.nc
-# and writes two files to the *current working directory*:
-#   lam_{t0}.240h.nc     LAM domain only, reshaped to a 2D grid
-#   global_{t0}.240h.nc  global domain, with the LAM regridded (bilinear, xesmf)
-#                        to global resolution and inserted back in
-#
-# Requires xesmf (conda only). All keys below are required.
-
-start_date: "2023-01-01T00"
-end_date: "2023-01-02T00"
-freq: 6h
-
-raw_inference_files_base_path: ${SCRATCH}/eagle/inference
-
-vars_of_interest: [2t, 10u, 10v, msl, t, u, v, q, gh]
-level_variables: [t, u, v, q, gh]
-levels: [250, 500, 850]
-
-# Number of grid cells in the LAM portion of the nested grid
-lam_index: 1905141
-
-# LAM grid shape for Lambert Conformal grids (e.g. HRRR).
-# Set to null for a regular lat/lon LAM grid.
-lcc_info:
-  lat_length: 1059
-  lon_length: 1799
-
-# Regular lat/lon box (global resolution) that the LAM is regridded onto
-global_info:
-  res: 0.25
-  lat_min: 21.0
-  lat_max: 53.0
-  lon_min: 225.0
-  lon_max: 300.0
-
-# Example config for:  eagle-tools inference examples/inference.yaml
-#
-# Runs anemoi-inference once per initial condition (t0) between start_date and
+```yaml
+# Runs Anemoi inference once per initial condition (t0) between start_date and
 # end_date. One file is written per t0 (and per member if n_members > 1):
 #   {output_path}/{t0:%Y-%m-%dT%H}.{lead_time}h[.member000][.lam].{nc|zarr|grib}
 #
@@ -926,12 +471,504 @@ output_format: netcdf
 # patch_metadata: {}                # passed to anemoi-inference as-is
 
 # One MPI rank per GPU, e.g.:
-#   srun --ntasks=4 --gpus-per-task=1 eagle-tools inference examples/inference.yaml
+#   srun --ntasks=4 --gpus-per-task=1 eagle-tools inference config.yaml
 use_mpi: false
 log_path: eagle-logs/inference
+```
 
+### Postprocess configuration
 
+```yaml
+# For nested (global + LAM) Anemoi inference output. For every t0 this reads
+#   {raw_inference_files_base_path}/{t0:%Y-%m-%dT%H}.240h.nc
+# and writes two files to the *current working directory*:
+#   lam_{t0}.240h.nc     LAM domain only, reshaped to a 2D grid
+#   global_{t0}.240h.nc  global domain, with the LAM regridded (bilinear, xesmf)
+#                        to global resolution and inserted back in
+#
+# Requires xesmf (conda only). All keys below are required.
 
+start_date: "2023-01-01T00"
+end_date: "2023-01-02T00"
+freq: 6h
 
+raw_inference_files_base_path: ${SCRATCH}/eagle/inference
 
+vars_of_interest: [2t, 10u, 10v, msl, t, u, v, q, gh]
+level_variables: [t, u, v, q, gh]
+levels: [250, 500, 850]
 
+# Number of grid cells in the LAM portion of the nested grid
+lam_index: 1905141
+
+# LAM grid shape for Lambert Conformal grids (e.g. HRRR).
+# Set to null for a regular lat/lon LAM grid.
+lcc_info:
+  lat_length: 1059
+  lon_length: 1799
+
+# Regular lat/lon box (global resolution) that the LAM is regridded onto
+global_info:
+  res: 0.25
+  lat_min: 21.0
+  lat_max: 53.0
+  lon_min: 225.0
+  lon_max: 300.0
+```
+
+### Metrics configuration
+
+```yaml
+# Grid-cell-area-weighted RMSE and MAE versus an Anemoi target dataset,
+# averaged over space, kept per initial condition (t0) and lead time (fhr).
+# Outputs:
+#   {output_path}/rmse.{model_type}.nc
+#   {output_path}/mae.{model_type}.nc
+#   {output_path}/{rmse,mae}.{model_type}.{region}.nc   (one per subregion)
+#   {output_path}/subregions.{model_type}.nc            (subregion masks)
+
+# --- Required ---
+model_type: global                  # global | lam | nested-lam | nested-global
+verification_dataset_path: ${SCRATCH}/eagle/data/gfs.validation.zarr
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/evaluation/metrics
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+lead_time: 240
+
+# --- Optional subsetting ---
+vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind, temperature, geopotential]
+levels: [250, 500, 850]
+
+# Regional metrics in addition to the full field ("global").
+# Longitudes are in [-180, 180].
+subregions:
+  conus:
+    latitude: [25, 50]
+    longitude: [-125, -65]
+  tropics:
+    latitude: [-20, 20]
+
+# --- Forecast format ---
+from_anemoi: true                   # false => ufs2arco-style forecast Zarr at forecast_path
+# n_members: 1                      # > 1 adds ensemble metrics (spread, CRPS, ...)
+
+# --- Nested / LAM options ---
+# lam_index: 1905141                # number of LAM grid points (nested-lam / nested-global)
+# lcc_info: {n_x: 1799, n_y: 1059}  # post-trim LAM grid size for LCC grids
+# trim_edge: [10, 11, 10, 11]       # trim verification dataset edges
+# trim_forecast_edge: [10, 11, 10, 11]
+
+# nested-global: conservatively regrid the nested forecast to a regular grid
+# forecast_regrid_kwargs:
+#   target_grid_path: ${SCRATCH}/eagle/grids/global_quarter_degree.nc
+#   regridder_kwargs:
+#     method: conservative_normed
+#     reuse_weights: true
+#     filename: ${SCRATCH}/eagle/grids/conservative_lam_to_global.nc
+# anemoi_reference_dataset_kwargs:  # used to build the mask on the target grid
+#   dataset: ${SCRATCH}/eagle/data/gfs.zarr
+# target_regrid_kwargs: {}          # same form, applied to the verification data
+
+# --- Parallelism ---
+#   srun --ntasks=8 eagle-tools metrics config.yaml
+use_mpi: false
+log_path: eagle-logs/metrics
+```
+
+### Spatial configuration
+
+```yaml
+# Spatial maps of RMSE and MAE per lead time, averaged over initial conditions.
+# Outputs:
+#   {output_path}/spatial.rmse.{model_type}.nc
+#   {output_path}/spatial.mae.{model_type}.nc
+# or, with keep_t0: true,
+#   {output_path}/spatial.{rmse,mae}.perIC.{model_type}.nc
+#
+# Accepts the same grid/forecast keys as the metrics configuration above.
+
+model_type: global                  # global | lam | nested-lam | nested-global
+verification_dataset_path: ${SCRATCH}/eagle/data/gfs.validation.zarr
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/evaluation/spatial
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+lead_time: 240
+
+vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind, temperature]
+levels: [500, 850]
+
+# Keep t0 as a dimension instead of averaging (large output, lots of memory)
+keep_t0: false
+
+from_anemoi: true
+# lam_index: 1905141
+# lcc_info: {n_x: 1799, n_y: 1059}
+# trim_edge: [10, 11, 10, 11]
+# trim_forecast_edge: [10, 11, 10, 11]
+# forecast_regrid_kwargs: ...       # see the metrics configuration above
+# anemoi_reference_dataset_kwargs: ...
+
+use_mpi: false
+log_path: eagle-logs/spatial
+```
+
+### Spatial forecast configuration
+
+```yaml
+# Spatial RMSE/MAE maps between two forecasts. forecast1 is the reference
+# ("target"), forecast2 is the "prediction". Each may have its own model_type
+# and file format. Outputs:
+#   {output_path}/spatial.{rmse,mae}.{fc1_model_type}v{fc2_model_type}.fc1vfc2.nc
+# or, with keep_t0: true,
+#   {output_path}/spatial.{rmse,mae}.perIC.{fc1_model_type}v{fc2_model_type}.fc1vfc2.nc
+
+output_path: ${SCRATCH}/eagle/evaluation/spatial_forecast
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+lead_time: 240
+
+vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind]
+levels: [500, 850]
+
+forecast1:
+  model_type: global
+  path: ${SCRATCH}/eagle/inference/global-run   # dir of {t0}.{lead_time}h.nc files
+  from_anemoi: true
+
+forecast2:
+  model_type: nested-global
+  path: ${SCRATCH}/eagle/inference/nested-run
+  from_anemoi: true
+  lam_index: 1905141
+  horizontal_regrid_kwargs:                     # required for nested-global
+    target_grid_path: ${SCRATCH}/eagle/grids/global_quarter_degree.nc
+    regridder_kwargs:
+      method: conservative_normed
+      reuse_weights: true
+      filename: ${SCRATCH}/eagle/grids/conservative_lam_to_global.nc
+  anemoi_reference_dataset_kwargs:
+    dataset: ${SCRATCH}/eagle/data/gfs.zarr
+  # trim_edge: [10, 11, 10, 11]
+  # lcc_info: {n_x: 1799, n_y: 1059}            # for lam / nested-lam
+
+keep_t0: false
+
+# Optional bias/variance decomposition: writes a per-t0 signed-difference Zarr
+# (truncated to max_fhr) plus bias/variance/rmse maps.
+# decompose:
+#   enabled: true
+#   max_fhr: 48
+#   zarr_path: ${SCRATCH}/eagle/evaluation/spatial_forecast/diff.perIC.fc1vfc2.zarr
+
+use_mpi: false
+log_path: eagle-logs/spatial_forecast
+```
+
+### Spectra configuration
+
+```yaml
+# Power spectra of the forecasts, averaged over initial conditions.
+# Output:
+#   {output_path}/spectra.{model_type}.nc
+
+model_type: global                  # global | lam | nested-lam | nested-global
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/evaluation/spectra
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+lead_time: 240
+
+vars_of_interest: [2m_temperature, 10m_zonal_wind, 10m_meridional_wind]
+levels: [500, 850]
+
+min_delta_lat: 0.0003               # parameter for the spectrum computation
+# fhr_select: [24, 120, 240]        # only compute at these lead times
+# member: 0                         # ensemble member to use
+
+from_anemoi: true
+# lam_index: 1905141
+# lcc_info: {n_x: 1799, n_y: 1059}
+# trim_forecast_edge: [10, 11, 10, 11]
+# forecast_regrid_kwargs: ...       # required for nested-global, see the metrics configuration above
+# anemoi_reference_dataset_kwargs: ...
+
+use_mpi: false
+log_path: eagle-logs/spectra
+```
+
+### Figures configuration
+
+```yaml
+# Side-by-side maps of target vs. prediction at one time (end_date) from the
+# forecast initialized at start_date. Output per variable (and level):
+#   {output_path}/{variable}[.level{level}].{t0}.{tf}.jpeg
+#
+# Plot defaults (colormaps, limits, units, projection) live in
+# src/eagle/tools/config/defaults.yaml and can be overridden here.
+
+model_type: global
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/figures
+start_date: "2023-01-01T00"         # forecast initialization (t0)
+end_date: "2023-01-03T00"           # valid time that gets plotted
+lead_time: 240
+
+# Passed to anemoi.datasets.open_dataset to load the target data
+verification_dataset_kwargs:
+  dataset: ${SCRATCH}/eagle/data/gfs.validation.zarr
+
+vars_of_interest: [2m_temperature, 10m_wind_speed, temperature]
+levels: [850]
+
+model_name: "EAGLE"
+target_name: "GFS Analysis"
+
+from_anemoi: true
+# member: 0
+# lam_index: 1905141
+# lcc_info: {n_x: 1799, n_y: 1059}
+# trim_forecast_edge: [10, 11, 10, 11]
+
+fig_kwargs:
+  dpi: 150
+  projection: Robinson
+  cartopy_features:
+    coastlines:
+      resolution: "50m"
+    borders:
+      edgecolor: gray
+      linewidth: 0.5
+
+per_variable_kwargs:
+  2m_temperature:
+    vmin: -30
+    vmax: 40
+
+# Optional contour overlay, e.g. 500 hPa geopotential on every map
+# contours:
+#   variable: geopotential
+#   level: 500
+#   levels: 12
+#   colors: black
+#   linewidths: 0.6
+#   clabel: true
+```
+
+### Movies configuration
+
+```yaml
+# Same keys as the figures configuration above; every timestamp between
+# start_date and end_date is animated. Output per variable (and level):
+#   {output_path}/{variable}[.level{level}].{t0}.{tf}.gif / .mp4
+
+model_type: global
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/movies
+start_date: "2023-01-01T00"         # forecast initialization (t0), first frame
+end_date: "2023-01-11T00"           # last frame
+lead_time: 240
+
+verification_dataset_kwargs:
+  dataset: ${SCRATCH}/eagle/data/gfs.validation.zarr
+
+vars_of_interest: [2m_temperature, 10m_wind_speed]
+
+model_name: "EAGLE"
+target_name: "GFS Analysis"
+
+fig_kwargs:
+  dpi: 100
+```
+
+### Observation metrics configuration
+
+```yaml
+# Verify forecasts against conventional observations (radiosondes, surface
+# stations) from NNJA (nnja_ai.DataCatalog). Forecasts are interpolated to
+# observation locations; RMSE, MAE, bias and count are computed per lead time.
+# Output:
+#   {output_path}/{metric}.convobs.{model_type}[.{region}].nc
+#
+# Observation datasets / QC variables: src/eagle/tools/config/obs_metrics.yaml
+
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/evaluation/obs_metrics
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T12"
+freq: 12h                           # radiosondes are mostly 00z / 12z
+lead_time: 240
+
+model_type: global
+
+# Derived wind_speed / 10m_wind_speed need their components listed too
+vars_of_interest:
+  - temperature
+  - geopotential_height
+  - specific_humidity
+  - zonal_wind
+  - meridional_wind
+  - wind_speed
+  - 2m_temperature
+  - 10m_zonal_wind
+  - 10m_meridional_wind
+  - 10m_wind_speed
+levels: [250, 500, 850]             # hPa; default is all forecast levels
+
+temporal_window: 30min              # +/- window matching obs to valid time
+max_qc_value: 2                     # keep obs with PREPBUFR QC flag <= this
+
+subregions:
+  conus:
+    latitude: [25, 50]
+    longitude: [-125, -65]
+
+from_anemoi: true
+# n_members: 1                      # > 1 adds spread, CRPS, ensemble-mean scores
+# lam_index: 1905141
+# lcc_info: {n_x: 1799, n_y: 1059}
+# trim_forecast_edge: [10, 11, 10, 11]
+# forecast_regrid_kwargs: ...       # required for nested-global, see the metrics configuration above
+# anemoi_reference_dataset_kwargs: ...
+
+use_mpi: false
+log_path: eagle-logs/obs_metrics
+```
+
+### Prewxvx configuration
+
+```yaml
+# Convert forecasts to regular 2D grids with metadata for wxvx/MET.
+# Reads  {forecast_path}/{t0}.{lead_time}h.{ext}
+# Writes {output_path}/{model_type}.{t0}.{lead_time}h[.timestep_{time}][.variable_{var}].{ext}
+
+forecast_path: ${SCRATCH}/eagle/inference
+output_path: ${SCRATCH}/eagle/wxvx/forecasts
+model_type: global                  # global | lam | nested-lam | nested-global
+lead_time: 240
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+
+# --- Optional ---
+format: netcdf                      # netcdf | zarr | grib (input and output)
+from_anemoi: true
+vars_of_interest: [2m_temperature, temperature, geopotential]
+levels: [500, 850]
+rename_to_longnames: false
+# member: 0
+
+per_timestep: false                 # one file per output time
+per_variable: false                 # one file per variable
+chunks:
+  time: 1
+
+# LAM only: rename x/y coordinates to longitude/latitude
+rename_curvilinear_coords_to_latlon: true
+
+# Extra metadata added to the output
+attributes:
+  dataset:
+    title: "EAGLE forecast for wxvx"
+  variables:
+    2m_temperature:
+      units: K
+
+# lam_index: 1905141
+# lcc_info: {n_x: 1799, n_y: 1059}
+# trim_forecast_edge: [10, 11, 10, 11]
+# forecast_regrid_kwargs: ...       # required for nested-global, see the metrics configuration above
+# anemoi_reference_dataset_kwargs: ...
+
+use_mpi: false
+log_path: eagle-logs/prewxvx
+```
+
+### Postwxvx configuration
+
+```yaml
+# Gather wxvx/MET continuous statistics (_cnt.txt) into one NetCDF per
+# variable with dimensions (t0, fhr). Reads
+#   {work_path}/run/stats/{YYYYMMDD}/{HH}/{fhr:03d}/{stat_prefix}_{var}_{fhr:02d}0000L_{valid}V_cnt.txt
+# and writes
+#   {work_path}/{variable}.nc
+# Missing files are logged and filled with NaN. MPI is not supported.
+
+work_path: ${SCRATCH}/eagle/wxvx/run-global   # the wxvx workdir
+start_date: "2023-01-01T00"
+end_date: "2023-01-31T18"
+freq: 6h
+
+leadtimes:
+  start: 6
+  end: 240
+  step: 6
+
+stat_prefix: grid_stat_eagle
+variable_prefixes:
+  - T2M
+  - SPFH2M
+  - U10M
+  - V10M
+  - T_P850
+  - HGT_P500
+```
+
+### Performance heatmap configuration
+
+```yaml
+# Full annotated version: src/eagle/tools/config/performance_heatmap.yaml
+#
+# input_path/ contains one directory per model, e.g.
+#   nested_eagle_global_2025/rmse.convobs.nested-global[.conus].nc
+#   gfs_2025/rmse.convobs.global[.conus].nc
+
+metric: rmse
+input_path: /path/to/scores
+output_path: /path/to/plots
+
+require_exact_time_match: true
+# years: [2025]
+# months: [1, 2, 12]
+# start_date: "2025-01-01"
+# end_date: "2025-12-31"
+
+# Only needed if directory names differ from the defaults
+# models:
+#   gfs:
+#     directory: my_gfs_scores
+
+plots:
+  - candidate_model: nested_eagle_global
+    baseline_model: gfs
+  - candidate_model: nested_eagle_global
+    baseline_model: aifs
+```
+
+### Performance violin configuration
+
+```yaml
+# Full annotated version: src/eagle/tools/config/performance_violin.yaml
+
+metric: rmse
+input_path: /path/to/scores
+output_path: /path/to/plots
+
+require_exact_time_match: true
+equal_samples: true
+
+plots:
+  - title: "Forecast RMSE Guidance: All Responses"
+    regions: [global, conus]
+    lead_hours: [24, 240]
+    models: [nested_eagle_global, gfs, aigfs, aifs]
+  - title: "CONUS, first 48 hours"
+    regions: [conus]
+    lead_hours: [0, 48]
+    models: [nested_eagle_lam, gfs, hrrr]
+```
